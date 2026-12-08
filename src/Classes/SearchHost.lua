@@ -4,12 +4,18 @@
 -- Search host
 --
 
-local SearchHostClass = newClass("SearchHost", function(self, listAccessor, valueAccessor)
+---@class SearchHost
+local utf8 = require('lua-utf8')
+local SearchHostClass = newClass("SearchHost")
+
+function SearchHostClass:SearchHost(listAccessor, valueAccessor, ignoreOrder)
 	self.searchListAccessor = listAccessor
 	self.valueAccessor = valueAccessor
 	self.searchTerm = ""
 	self.searchInfos = {}
-end)
+	self.ignoreOrder = ignoreOrder or false
+	return self
+end
 
 local function splitWords(s)
 	local words = {}
@@ -26,15 +32,15 @@ end
 local function wordsToCaselessPatterns(words)
 	local patterns = {}
 	for idx = 1, #words do
-		-- escape all non alphanumeric chars
-		patterns[idx] = string.gsub(words[idx], "%W", "%%%1")
-		-- make pattern case insensitive
-		patterns[idx] = string.gsub(patterns[idx], "%a", letterToCaselessPattern)
+		-- escape Lua pattern magic chars without breaking UTF-8 high bytes
+		patterns[idx] = string.gsub(words[idx], "([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+		-- make ASCII letters case-insensitive
+		patterns[idx] = string.gsub(patterns[idx], "[A-Za-z]", letterToCaselessPattern)
 	end
 	return patterns
 end
 
-local function matchWords(searchWords, entry, valueAccessor)
+local function matchWords(searchWords, entry, valueAccessor, ignoreOrder)
 	local value = valueAccessor and valueAccessor(entry) or entry
 	local searchInfo = { ranges = {}, matches = true }
 	local lastMatchEnd = 0
@@ -43,16 +49,37 @@ local function matchWords(searchWords, entry, valueAccessor)
 		if (from) then
 			local range = { from = from, to = to }
 			table.insert(searchInfo.ranges, range)
-			lastMatchEnd = to
+			if not ignoreOrder then
+				lastMatchEnd = to
+			end
 		else
 			-- at least one search word did not match at least once (respecting order)
 			searchInfo.matches = false
 		end
 	end
+	if ignoreOrder then
+		-- sort to be in left to right order
+		table.sort(searchInfo.ranges, function(a, b)
+			return a.from < b.from
+		end)
+		-- merge overlapping ranges
+		local i = 1
+		while searchInfo.ranges[i] do
+			local this = searchInfo.ranges[i]
+			local next = searchInfo.ranges[i + 1]
+			if next and next.from <= this.to then
+				this.to = math.max(this.to, next.to)
+				table.remove(searchInfo.ranges, i + 1)
+				-- Check this range again because another range may overlap it.
+			else
+				i = i + 1
+			end
+		end
+	end
 	return searchInfo
 end
 
-local function matchTerm(searchTerm, list, valueAccessor)
+local function matchTerm(searchTerm, list, valueAccessor, ignoreOrder)
 	if not searchTerm or searchTerm == "" or not list then
 		return {}
 	end
@@ -60,7 +87,7 @@ local function matchTerm(searchTerm, list, valueAccessor)
 	local searchInfos = {}
 	local searchPatterns = wordsToCaselessPatterns(splitWords(searchTerm))
 	for idx, entry in ipairs(list) do
-		searchInfos[idx] = matchWords(searchPatterns, entry, valueAccessor)
+		searchInfos[idx] = matchWords(searchPatterns, entry, valueAccessor, ignoreOrder)
 	end
 	return searchInfos
 end
@@ -88,7 +115,8 @@ function SearchHostClass:OnSearchKeyDown(key)
 		self:ResetSearch()
 		return self
 	elseif self:IsSearchActive() and key == "BACK" then
-		self.searchTerm = self.searchTerm:sub(1, -2)
+		local prev = utf8.next(self.searchTerm, #self.searchTerm + 1, -1) or 1
+		self.searchTerm = self.searchTerm:sub(1, prev - 1)
 		self:UpdateSearch()
 		return self
 	end
@@ -110,7 +138,7 @@ end
 
 function SearchHostClass:UpdateSearch()
 	if self.searchListAccessor then
-		self.searchInfos = matchTerm(self.searchTerm, self.searchListAccessor(), self.valueAccessor)
+		self.searchInfos = matchTerm(self.searchTerm, self.searchListAccessor(), self.valueAccessor, self.ignoreOrder)
 		self:UpdateMatchCount()
 	end
 end

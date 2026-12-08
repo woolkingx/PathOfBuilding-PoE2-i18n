@@ -17,7 +17,7 @@ do
 	local againstMods = { }
 	for modName, mod in pairs(uniqueMods) do
 		local name = modName:match("^UniqueJewelRadius(.+)$")
-		if name then
+		if name and mod.nodeType then
 			table.insert(againstMods, { mod = mod, name = name:gsub("([a-z])([A-Z])", "%1 %2"):gsub("Strenth", "Strength") })
 		end
 	end
@@ -104,36 +104,37 @@ do
 	table.insert(data.uniques.generated, table.concat(prism, "\n"))
 end
 
-local treedata = LoadModule("TreeData/" .. latestTreeVersion .. "/tree.lua")
-local nodes = treedata.nodes
+local treeData = LoadModule("TreeData/" .. latestTreeVersion .. "/tree.lua")
+local nodes = treeData.nodes
 
 do
-    local megalomaniac = {
-        "Megalomaniac",
-        "Diamond",
+	local megalomaniac = {
+		"Megalomaniac",
+		"Diamond",
 		"Source: Drops from unique{Kosis, The Revelation}",
-        "Limited to: 1",
-        "Has Alt Variant: true",
-        "Has Alt Variant Two: true",
-    }
-    local megalomaniacMods = { }
-    for _, node in pairs(nodes) do
-        if node.isNotable == true and node.recipe then
-            table.insert(megalomaniacMods, node)
-        end
-    end
-    table.sort(megalomaniacMods, function(a, b) return a.name < b.name end)  -- Sort by name, if needed
-    for _, node in ipairs(megalomaniacMods) do
-        table.insert(megalomaniac, "Variant: " .. node.name)  -- Add the name of the node to megalomaniac
-    end
-    table.insert(megalomaniac, "Selected Variant: 1")
-    table.insert(megalomaniac, "Selected Alt Variant: 2")
-    table.insert(megalomaniac, "Selected Alt Variant: 3")
+		"Limited to: 1",
+		"Has Alt Variant: true",
+		"Has Alt Variant Two: true",
+	}
+	local megalomaniacMods = {}
+	for _, node in pairs(nodes) do
+		if node.isNotable == true and node.recipe then
+			table.insert(megalomaniacMods, node)
+		end
+	end
+	table.sort(megalomaniacMods, function(a, b) return a.name < b.name end) -- Sort by name, if needed
+	for _, node in ipairs(megalomaniacMods) do
+		table.insert(megalomaniac, "Variant: " .. node.name)             -- Add the name of the node to megalomaniac
+	end
+	table.insert(megalomaniac, "Selected Variant: 1")
+	table.insert(megalomaniac, "Selected Alt Variant: 2")
+	table.insert(megalomaniac, "Selected Alt Variant: 3")
+	table.insert(megalomaniac, "Implicits: " .. #megalomaniacMods)
 	for index, node in ipairs(megalomaniacMods) do
-		table.insert(megalomaniac, "{variant:"..index.."}Allocates "..node.name)
+		table.insert(megalomaniac, "{variant:" .. index .. "}{enchant}Allocates " .. node.name)
 	end
 	table.insert(megalomaniac, "Corrupted")
-    table.insert(data.uniques.generated, table.concat(megalomaniac, "\n"))
+	table.insert(data.uniques.generated, table.concat(megalomaniac, "\n"))
 end
 
 do
@@ -173,7 +174,7 @@ do
 	for modName, mod in pairs(uniqueMods) do
 		local name = modName:match("^PassageUnique(.+)$")
 		if name then
-			table.insert(kulemakMods, { 
+			table.insert(kulemakMods, {
 				mod = mod,
 				name = name
 					:gsub("([a-z])([A-Z])", "%1 %2")
@@ -201,7 +202,9 @@ do
 	table.insert(kulemak, "Implicits: 1")
 	table.insert(kulemak, "Inflict Abyssal Wasting on Hit")
 	for index, mod in ipairs(kulemakMods) do
-		table.insert(kulemak, "{variant:" .. index .. "}" .. mod.mod[1])
+		for _, line in ipairs(mod.mod) do
+			table.insert(kulemak, "{variant:" .. index .. "}" .. line)
+		end
 	end
 	table.insert(data.uniques.generated, table.concat(kulemak, "\n"))
 end
@@ -249,4 +252,52 @@ do
 		table.insert(heart, "{variant:" .. index .. "}{desecrated}" .. mod.mod[1])
 	end
 	table.insert(data.uniques.generated, table.concat(heart, "\n"))
+end
+
+do
+	local loreweaveMods = { }
+	for modName, mod in pairs(uniqueMods) do
+		local name = modName:match("^UniqueLoreweave(.+)$")
+		if name then
+			table.insert(loreweaveMods, {
+				mod = mod,
+				name = name
+					:gsub("([a-z])([A-Z])", "%1 %2")
+					:gsub("(%d+)([A-Za-z])", " %1 %2") -- separate numbers from letters after
+					:gsub("([A-Za-z])(%d+)", "%1 %2") -- separate letters from numbers before
+			})
+		end
+	end
+	table.sort(loreweaveMods, function(a, b) return a.name < b.name end)
+	local loreweave = {
+		"Loreweave",
+		"Ornate Ringmail",
+		"League: Runes of Aldur",
+		"Has Alt Variant: true",
+		"Has Alt Variant Two: true",
+	}
+	local baseModNames = {
+		"UniqueAddedPhysicalDamage1BigRange",
+		"UniqueIncreasedAccuracy1BigRange",
+		"UniqueIncreasedMana2BigRange",
+		"UniqueItemFoundRarityIncrease6BigRange",
+		"UniqueAdditionalGemQuality1BigRange",
+		"UniqueIncreasedCastSpeed2BigRange",
+		"UniqueMaximumResistancesOverride1BigRange",
+	}
+	for _, mod in ipairs(loreweaveMods) do
+		table.insert(loreweave, "Variant: " .. mod.name)
+	end
+	table.insert(loreweave, "Selected Variant: 22")
+	table.insert(loreweave, "Selected Alt Variant: 44")
+	table.insert(loreweave, "Selected Alt Variant Two: 66")
+	for _, modName in ipairs(baseModNames) do
+		if uniqueMods[modName] then
+			table.insert(loreweave, uniqueMods[modName][1])
+		end
+	end
+	for index, mod in ipairs(loreweaveMods) do
+		table.insert(loreweave, "{variant:" .. index .. "}" .. mod.mod[1])
+	end
+	table.insert(data.uniques.generated, table.concat(loreweave, "\n"))
 end

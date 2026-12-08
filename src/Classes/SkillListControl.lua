@@ -8,14 +8,13 @@ local t_insert = table.insert
 local t_remove = table.remove
 local s_format = string.format
 
-local function tr(text)
+local function translateUI(text)
 	return TranslateUI and TranslateUI(text) or text
 end
 
 local function formatUI(text, ...)
 	return FormatUI and FormatUI(text, ...) or s_format(text, ...)
 end
-
 local slot_map = {
 	["Weapon 1"] 		= { icon = NewImageHandle(), path = "Assets/icon_weapon.png" },
 	["Weapon 2"] 		= { icon = NewImageHandle(), path = "Assets/icon_weapon_2.png" },
@@ -36,18 +35,24 @@ local slot_map = {
 	["Belt"] 			= { icon = NewImageHandle(), path = "Assets/icon_belt.png" },
 }
 
-local SkillListClass = newClass("SkillListControl", "ListControl", function(self, anchor, rect, skillsTab)
-	self.ListControl(anchor, rect, 16, "VERTICAL", true, skillsTab.socketGroupList)
+---@class SkillListControl: ListControl
+local SkillListClass = newClass("SkillListControl", "ListControl")
+
+---@param anchor Anchor?
+---@param rect Rect?
+---@param skillsTab SkillsTab
+function SkillListClass:SkillListControl(anchor, rect, skillsTab)
+	self:ListControl(anchor, rect, 16, "VERTICAL", true, skillsTab.socketGroupList)
 	self.skillsTab = skillsTab
 	self.label = "^7Socket Groups:"
-	self.controls.delete = new("ButtonControl", {"BOTTOMRIGHT",self,"TOPRIGHT"}, {0, -2, 60, 18}, "Delete", function()
+	self.controls.delete = new("ButtonControl"):ButtonControl({ "BOTTOMRIGHT", self, "TOPRIGHT" }, { 0, -2, 60, 18 }, "Delete", function()
 		self:OnSelDelete(self.selIndex, self.selValue)
 	end)
 	self.controls.delete.enabled = function()
 		return self.selValue ~= nil and self.selValue.source == nil
 	end
-	self.controls.deleteAll = new("ButtonControl", {"RIGHT",self.controls.delete,"LEFT"}, {-4, 0, 70, 18}, "Delete All", function()
-		main:OpenConfirmPopup("Delete All", tr("Are you sure you want to delete all socket groups in this build?"), "Delete", function()
+	self.controls.deleteAll = new("ButtonControl"):ButtonControl({ "RIGHT", self.controls.delete, "LEFT" }, { -4, 0, 70, 18 }, "Delete All", function()
+		main:OpenConfirmPopup("Delete All", "Are you sure you want to delete all socket groups in this build?", "Delete", function()
 			wipeTable(self.list)
 			skillsTab:SetDisplayGroup()
 			skillsTab:AddUndoState()
@@ -59,7 +64,7 @@ local SkillListClass = newClass("SkillListControl", "ListControl", function(self
 	self.controls.deleteAll.enabled = function()
 		return #self.list > 0 
 	end
-	self.controls.new = new("ButtonControl", {"RIGHT",self.controls.deleteAll,"LEFT"}, {-4, 0, 60, 18}, "New", function()
+	self.controls.new = new("ButtonControl"):ButtonControl({ "RIGHT", self.controls.deleteAll, "LEFT" }, { -4, 0, 60, 18 }, "New", function()
 		local newGroup = { 
 			label = "", 
 			enabled = true, 
@@ -76,23 +81,24 @@ local SkillListClass = newClass("SkillListControl", "ListControl", function(self
 	for k, x in pairs(slot_map) do
 		x.icon:Load(x.path)
 	end
-end)
+	return self
+end
 
 function SkillListClass:GetRowValue(column, index, socketGroup)
 	if column == 1 then
-		local label = socketGroup.displayLabel or "?"
+		local label = FormatSocketGroupDisplayLabel and FormatSocketGroupDisplayLabel(socketGroup) or socketGroup.displayLabel or "?"
 		local currentMainSkill = self.skillsTab.build.mainSocketGroup == index
-		local disabled = not socketGroup.enabled or not socketGroup.slotEnabled
+		local disabled = not socketGroup.enabled
 		if disabled then
 			local colour = currentMainSkill and "" or "^x7F7F7F"
-			label = colour .. label .. " " .. tr("(Disabled)")
+			label = colour .. label .. " " .. translateUI("(Disabled)")
 		end
 		if currentMainSkill then 
-			local activeLabel = disabled and tr("(Forced Active)") or tr("(Active)")
+			local activeLabel = disabled and translateUI("(Forced Active)") or translateUI("(Active)")
 			label = label .. colorCodes.RELIC .. " " .. activeLabel
 		end
 		if socketGroup.includeInFullDPS then 
-			label = label .. colorCodes.CUSTOM .. " " .. tr("(FullDPS)")
+			label = label .. colorCodes.CUSTOM .. " " .. translateUI("(FullDPS)")
 		end
 		return label
 	end
@@ -151,7 +157,7 @@ function SkillListClass:OnSelDelete(index, socketGroup)
 		end
 	end
 	if socketGroup.source then
-		main:OpenMessagePopup("Delete Socket Group", tr("This socket group cannot be deleted as it is created by an equipped item."))
+		main:OpenMessagePopup("Delete Socket Group", "This socket group cannot be deleted as it is created by an equipped item.")
 	elseif not socketGroup.gemList[1] then
 		t_remove(self.list, index)
 		if self.skillsTab.displayGroup == socketGroup then
@@ -162,7 +168,7 @@ function SkillListClass:OnSelDelete(index, socketGroup)
 		self.skillsTab.build.buildFlag = true
 		self.selValue = nil
 	else
-		main:OpenConfirmPopup("Delete Socket Group", formatUI("Are you sure you want to delete '%s'?", socketGroup.displayLabel), "Delete", function()
+		main:OpenConfirmPopup("Delete Socket Group", formatUI("Are you sure you want to delete '%s'?", FormatSocketGroupDisplayLabel and FormatSocketGroupDisplayLabel(socketGroup) or socketGroup.displayLabel), "Delete", function()
 			t_remove(self.list, index)
 			if self.skillsTab.displayGroup == socketGroup then
 				self.skillsTab:SetDisplayGroup()

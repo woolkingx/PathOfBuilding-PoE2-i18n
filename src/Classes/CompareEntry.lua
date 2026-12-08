@@ -25,12 +25,31 @@ local function trItem(text)
 	return TranslateItem and TranslateItem(text) or text
 end
 
+local function trActiveSkillName(activeSkill, calcs)
+	local skillName = activeSkill.activeEffect.grantedEffect.name
+	local skillMinion = activeSkill.minion
+	if skillMinion and skillMinion.minionData then
+		if skillName:match("^Companion:") then
+			return trSkill("Companion: ") .. trItem(skillMinion.minionData.name)
+		elseif skillName:match("^Spectre:") then
+			return trSkill("Spectre: ") .. trItem(skillMinion.minionData.name)
+		end
+	end
+	if calcs and calcs.getActiveSkillDisplayName then
+		return trSkill(calcs.getActiveSkillDisplayName(activeSkill))
+	end
+	return trSkill(skillName)
+end
+
 local function statSectionLabel(text)
 	return "^7" .. translateUI(text)
 end
 
-local CompareEntryClass = newClass("CompareEntry", "ControlHost", function(self, xmlText, label)
-	self.ControlHost()
+---@class CompareEntry: ControlHost
+local CompareEntryClass = newClass("CompareEntry", "ControlHost")
+
+function CompareEntryClass:CompareEntry(xmlText, label)
+	self:ControlHost()
 
 	self.label = label or "Comparison Build"
 	self.buildName = label or "Comparison Build"
@@ -66,13 +85,17 @@ local CompareEntryClass = newClass("CompareEntry", "ControlHost", function(self,
 	self.outputRevision = 1
 
 	-- Display stats (same as primary build uses)
-	self.displayStats, self.minionDisplayStats, self.extraSaveStats = LoadModule("Modules/BuildDisplayStats")
+	local displayStatsModule = LoadModule("Modules/BuildDisplayStats")
+	self.displayStats = displayStatsModule.displayStats
+	self.minionDisplayStats = displayStatsModule.minionDisplayStats
+	self.extraSaveStats = displayStatsModule.extraSaveStats
 
 	-- Load from XML
 	if xmlText then
 		self:LoadFromXML(xmlText)
 	end
-end)
+	return self
+end
 
 function CompareEntryClass:LoadFromXML(xmlText)
 	-- Parse the XML
@@ -120,14 +143,14 @@ function CompareEntryClass:LoadFromXML(xmlText)
 	-- Create tabs
 	-- PartyTab is replaced with a stub providing an empty enemyModList and actor
 	-- (CalcPerform.lua:1088 accesses build.partyTab.actor for party member buffs)
-	local partyActor = { Aura = {}, Curse = {}, Warcry = {}, Link = {}, modDB = new("ModDB"), output = {} }
+	local partyActor = { Aura = {}, Curse = {}, Warcry = {}, Link = {}, modDB = new("ModDB"):ModDB(), output = {} }
 	partyActor.modDB.actor = partyActor
-	self.partyTab = { enemyModList = new("ModList"), actor = partyActor }
-	self.configTab = new("ConfigTab", self)
-	self.itemsTab = new("ItemsTab", self)
-	self.treeTab = new("TreeTab", self)
-	self.skillsTab = new("SkillsTab", self)
-	self.calcsTab = new("CalcsTab", self)
+	self.partyTab = { enemyModList = new("ModList"):ModList(), actor = partyActor }
+	self.configTab = new("ConfigTab"):ConfigTab(self)
+	self.itemsTab = new("ItemsTab"):ItemsTab(self)
+	self.treeTab = new("TreeTab"):TreeTab(self)
+	self.skillsTab = new("SkillsTab"):SkillsTab(self)
+	self.calcsTab = new("CalcsTab"):CalcsTab(self)
 
 	-- Set up savers table
 	self.savers = {
@@ -307,7 +330,7 @@ function CompareEntryClass:RefreshSkillSelectControls(controls, mainGroup, suffi
 	controls.mainSocketGroup.selIndex = mainGroup
 	wipeTable(controls.mainSocketGroup.list)
 	for i, socketGroup in pairs(self.skillsTab.socketGroupList) do
-		controls.mainSocketGroup.list[i] = { val = i, label = socketGroup.displayLabel }
+		controls.mainSocketGroup.list[i] = { val = i, label = FormatSocketGroupDisplayLabel and FormatSocketGroupDisplayLabel(socketGroup) or socketGroup.displayLabel }
 	end
 	controls.mainSocketGroup:CheckDroppedWidth(true)
 
@@ -346,7 +369,7 @@ function CompareEntryClass:RefreshSkillSelectControls(controls, mainGroup, suffi
 		local explodeSource = activeSkill.activeEffect.srcInstance.explodeSource
 		local explodeSourceName = explodeSource and (explodeSource.name or explodeSource.dn)
 		local colourCoded = explodeSourceName and (translateUI("From").." "..colorCodes[explodeSource.rarity or "NORMAL"]..trItem(explodeSourceName))
-		t_insert(controls.mainSkill.list, { val = i, label = colourCoded or trSkill(activeSkill.activeEffect.grantedEffect.name) })
+		t_insert(controls.mainSkill.list, { val = i, label = colourCoded or trActiveSkillName(activeSkill, self.calcsTab and self.calcsTab.calcs) })
 	end
 	controls.mainSkill.enabled = #displaySkillList > 1
 	controls.mainSkill.selIndex = mainActiveSkill

@@ -9,18 +9,34 @@ local t_remove = table.remove
 local s_format = string.format
 local m_max = math.max
 
+local function translateUI(text)
+	return TranslateUI and TranslateUI(text) or text
+end
+
 local function formatUI(text, ...)
 	return FormatUI and FormatUI(text, ...) or s_format(text, ...)
 end
 
-local MinionListClass = newClass("MinionListControl", "ListControl", function(self, anchor, rect, data, list, dest, label)
-	self.ListControl(anchor, rect, 16, "VERTICAL", not dest, list)
+local function trItem(text)
+	return TranslateItem and TranslateItem(text) or text
+end
+
+local function trSkill(text)
+	return TranslateSkill and TranslateSkill(text) or text
+end
+
+---@class MinionListControl: ListControl
+local MinionListClass = newClass("MinionListControl", "ListControl")
+
+function MinionListClass:MinionListControl(anchor, rect, data, list, dest, label, showCompanionStats)
+	self:ListControl(anchor, rect, 16, "VERTICAL", not dest, list)
 	self.data = data
 	self.dest = dest
+	self.showCompanionStats = showCompanionStats
 	if dest then
 		self.dragTargetList = { dest }
 		self.label = label or "^7Available Spectres:"
-		self.controls.add = new("ButtonControl", {"BOTTOMRIGHT",self,"TOPRIGHT"}, {0, -2, 60, 18}, "Add", function()
+		self.controls.add = new("ButtonControl"):ButtonControl({ "BOTTOMRIGHT", self, "TOPRIGHT" }, { 0, -2, 60, 18 }, "Add", function()
 			self:AddSel()
 		end)
 		self.controls.add.enabled = function()
@@ -28,14 +44,15 @@ local MinionListClass = newClass("MinionListControl", "ListControl", function(se
 		end
 	else
 		self.label = label or "^7Spectres in Build:"
-		self.controls.delete = new("ButtonControl", {"BOTTOMRIGHT",self,"TOPRIGHT"}, {0, -2, 60, 18}, "Remove", function()
+		self.controls.delete = new("ButtonControl"):ButtonControl({ "BOTTOMRIGHT", self, "TOPRIGHT" }, { 0, -2, 60, 18 }, "Remove", function()
 			self:OnSelDelete(self.selIndex, self.selValue)
 		end)
 		self.controls.delete.enabled = function()
 			return self.selValue ~= nil
 		end
 	end
-end)
+	return self
+end
 
 function MinionListClass:AddSel()
 	if self.dest and not isValueInArray(self.dest.list, self.selValue) then
@@ -46,20 +63,24 @@ end
 function MinionListClass:GetRowValue(column, index, minionId)
 	local minion = self.data.minions[minionId]
 	if column == 1 then
-		return minion.name
+		return trItem(minion.name)
 	end
 end
 
 function MinionListClass:AddValueTooltip(tooltip, index, minionId)
 	if tooltip:CheckForUpdate(minionId) then
 		local minion = self.data.minions[minionId]
+		local fireResist = self.showCompanionStats and minion.companionFireResist or minion.fireResist
+		local coldResist = self.showCompanionStats and minion.companionColdResist or minion.coldResist
+		local lightningResist = self.showCompanionStats and minion.companionLightningResist or minion.lightningResist
+		local chaosResist = self.showCompanionStats and minion.companionChaosResist or minion.chaosResist
 		tooltip.center = true
-		tooltip:AddLine(20, "^7"..minion.name, "FONTIN SC")
+		tooltip:AddLine(20, "^7"..trItem(minion.name), "FONTIN SC")
 		tooltip.center = false
 		tooltip:AddSeparator(10)
-		tooltip:AddLine(14, formatUI("^7Spectre Reservation: %s%d", colorCodes.SPIRIT, minion.spectreReservation))
+		tooltip:AddLine(14, formatUI("^7Spectre Reservation: %s%d", colorCodes.SPIRIT, tostring(minion.spectreReservation)))
 		tooltip:AddLine(14, formatUI("^7Companion Reservation: %s%s%%", colorCodes.SPIRIT, tostring(minion.companionReservation)))
-		tooltip:AddLine(14, formatUI("^7Category: %s", minion.monsterCategory))
+		tooltip:AddLine(14, formatUI("^7Category: %s", translateUI(minion.monsterCategory)))
 		tooltip:AddLine(14, formatUI("^7Life Multiplier: x%.2f", minion.life))
 		if minion.energyShield then
 			tooltip:AddLine(14, formatUI("^7Energy Shield: %d%% of base Life", minion.energyShield * 100))
@@ -71,10 +92,10 @@ function MinionListClass:AddValueTooltip(tooltip, index, minionId)
 			tooltip:AddLine(14, formatUI("^7Evasion Multiplier: x%.2f", 1 + minion.evasion))
 		end
 		tooltip:AddLine(14, formatUI("^7Resistances: %s%d ^7/ %s%d ^7/ %s%d ^7/ %s%d",
-			colorCodes.FIRE, minion.fireResist,
-			colorCodes.COLD, minion.coldResist,
-			colorCodes.LIGHTNING, minion.lightningResist,
-			colorCodes.CHAOS, minion.chaosResist
+			colorCodes.FIRE, fireResist,
+			colorCodes.COLD, coldResist,
+			colorCodes.LIGHTNING, lightningResist,
+			colorCodes.CHAOS, chaosResist
 		))
 		tooltip:AddLine(14, formatUI("^7Base Damage: x%.2f", minion.damage))
 		tooltip:AddLine(14, formatUI("^7Base Attack Speed: %.2f", 1 / minion.attackTime))
@@ -84,7 +105,7 @@ function MinionListClass:AddValueTooltip(tooltip, index, minionId)
 			for _, skillId in ipairs(minion.skillList) do
 				if self.data.skills[skillId] then
 					local color = data.skillColorMap[self.data.skills[skillId].color] or colorCodes.NORMAL
-					tooltip:AddLine(14, formatUI("^7Skill: %s%s", color, self.data.skills[skillId].name))
+					tooltip:AddLine(14, "^7" .. translateUI("Skill:") .. " " .. color .. trSkill(self.data.skills[skillId].name))
 				end
 			end
 		end
@@ -99,7 +120,7 @@ function MinionListClass:AddValueTooltip(tooltip, index, minionId)
 				if i == 1 then
 					tooltip:AddLine(14, formatUI("^7Spawn: %s", spawn))
 				else
-					tooltip:AddLine(14, formatUI("^7%s%s", "            ", spawn)) -- Indented so all locations line up vertically in tooltip
+					tooltip:AddLine(14, s_format("^7%s%s", "            ", spawn)) -- Indented so all locations line up vertically in tooltip
 				end
 			end
 		end
@@ -132,11 +153,15 @@ function MinionListClass:OnSelDelete(index, minionId)
 	end
 end
 
-local SpawnListClass = newClass("SpawnListControl", "ListControl", function(self, anchor, rect, data, list, label)
-	self.ListControl(anchor, rect, 16, "VERTICAL", false)
+---@class SpawnListControl: ListControl
+local SpawnListClass = newClass("SpawnListControl", "ListControl")
+
+function SpawnListClass:SpawnListControl(anchor, rect, data, list, label)
+	self:ListControl(anchor, rect, 16, "VERTICAL", false)
 	self.data = data
 	self.label = label or "^7Available Items:"
-end)
+	return self
+end
 
 function SpawnListClass:GetRowValue(column, index, spawnLocation)
 		return spawnLocation
@@ -175,7 +200,7 @@ function SpawnListClass:AddValueTooltip(tooltip, index, value)
 				for _, tag in ipairs(foundArea.tags) do
 					local biomeName = biomeNameMap[tag]
 					if biomeName then
-						table.insert(biomeNameList, biomeName)
+						table.insert(biomeNameList, translateUI(biomeName))
 					end
 				end
 				if #biomeNameList > 0 then
@@ -185,7 +210,7 @@ function SpawnListClass:AddValueTooltip(tooltip, index, value)
 			tooltip:AddSeparator(10)
 			tooltip:AddLine(14, "^7Spectres:")
 			for _, monsterName in ipairs(foundArea.monsterVarieties) do
-				tooltip:AddLine(14, " - " .. monsterName)
+				tooltip:AddLine(14, " - " .. trItem(monsterName))
 			end
 		elseif value == "Found in Maps" then
 			-- no tooltip

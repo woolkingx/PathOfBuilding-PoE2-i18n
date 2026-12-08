@@ -18,19 +18,18 @@ luajit/
 spec/test_results.log
 spec/test_generation.log
 src/luacov.stats.out
+runtime/lua/debugger.lua
 work/
-.cleanup/
-.backup/
+.trash/
 logs/
 __pycache__/
 *.pyc
-
-# Agent-local planning and workflow files
 .codex/
 .agents/
 CLAUDE.md
 AGENTS.md
 docs/plan/
+docs/report/
 
 # Release
 manifest-updated.xml
@@ -46,7 +45,7 @@ src/Export/ggpk/*.dll
 src/TreeData/**/*.scm
 src/TreeData/**/*.txt
 src/TreeData/**/*.bat
- 
+
 # PoB Trader
 *_currency_values.json
 
@@ -55,6 +54,10 @@ src/Data/TimelessJewelData/*.bin
 
 # Simplegraphic Debugging
 runtime/imgui.ini
-
+runtime/SimpleGraphic/SimpleGraphic.log
 
 src/poe_api_response.json
+runtime/SimpleGraphic/Screenshots
+
+.emmyrc.json
+.luarc.json

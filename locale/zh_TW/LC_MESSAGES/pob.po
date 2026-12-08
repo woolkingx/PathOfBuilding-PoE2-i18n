@@ -800,7 +800,7 @@ msgstr "'Changing Stance' 會在姿態技能啟用時觸發（姿態處於開啟
 #. Source: reviewed translation batch
 #: src/Classes/SkillListControl.lua:78 label-field
 msgid "(Disabled)"
-msgstr "^9(已停用)"
+msgstr "(已停用)"
 
 #. Source: reviewed translation batch
 #: src/Classes/CompareTab.lua:3480 draw-string
@@ -16321,3 +16321,555 @@ msgstr "有效「生命」池"
 #: src/Modules/CalcSections.lua
 msgid "Degens"
 msgstr "持續損失"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "(Copy)"
+msgstr "(複製)"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "(e.g. class:invoker myfilename)"
+msgstr "(例如 class:invoker myfilename)"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "A file already exists at:\n%s\n\nOverwrite it?"
+msgstr "該路徑已存在檔案:\n%s\n\n是否覆寫?"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "A folder cannot be copied into itself."
+msgstr "無法將資料夾複製到其自身中。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "A folder cannot be moved into itself."
+msgstr "無法將資料夾移動到其自身中。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Add Item Text"
+msgstr "新增物品文字"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Add Mod"
+msgstr "新增詞綴"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Add Mod Group"
+msgstr "新增詞綴群組"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Arc:"
+msgstr "電弧:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Are you missing ^xFFFF77Runic Ward?"
+msgstr "你是否缺乏 ^xFFFF77符文結界?"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Are you on a Leyline?"
+msgstr "你是否位於地脈上?"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Are you on low ^xFFFF77Runic Ward?"
+msgstr "你是否處於低 ^xFFFF77符文結界?"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Author"
+msgstr "作者"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Author name"
+msgstr "作者名稱"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Based on Path of Building Community Fork (PoE2) & Openarl's PoB"
+msgstr "基於 Path of Building 社群版 (PoE2) 與 Openarl 的 PoB"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Bold"
+msgstr "粗體"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Build file exported successfully to:\n%s"
+msgstr "構築檔案已成功匯出至:\n%s"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Build name"
+msgstr "構築名稱"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Click to modify this stats weight multiplier."
+msgstr "點擊以修改此屬性的權重倍率。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Colour"
+msgstr "顏色"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Combined Node Weight:"
+msgstr "合計節點權重:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Companion"
+msgstr "同伴"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Companion Ally"
+msgstr "同伴盟友"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Custom:"
+msgstr "自訂:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Default Attack"
+msgstr "預設攻擊"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Default attack skills can only be used in the weapon set that grants them."
+msgstr "預設攻擊技能只能於賦予該技能的武器組中使用。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Del All"
+msgstr "全部刪除"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Del Unused"
+msgstr "刪除未使用"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Description:"
+msgstr "說明:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Disable changing the values in controls such as dropdowns or numeric inputs when using the scroll wheel."
+msgstr "停用使用滑鼠滾輪時更改下拉選單或數字輸入框等控制項數值的功能。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Disable control scroll interaction:"
+msgstr "停用控制項滾輪互動:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Display all item affix slots as a stacked list instead of hiding them in dropdowns."
+msgstr "將所有物品詞綴欄位顯示為堆疊列表，而非隱藏在下拉選單中。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Do you have no ^xFFFF77Runic Ward?"
+msgstr "你是否沒有 ^xFFFF77符文結界?"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Each file holds one passive tree, one skill set and one item set."
+msgstr "每個檔案包含一個天賦樹、一組技能組合與一組物品組合。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Edit Note"
+msgstr "編輯備註"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Emotion"
+msgstr "情緒"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Enable"
+msgstr "啟用"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Evasion rating"
+msgstr "閃避值"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Export All Loadouts"
+msgstr "匯出全部配置方案"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Export Selected Sets"
+msgstr "匯出所選組合"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Export to in-game build planner"
+msgstr "匯出至遊戲內構築規劃器"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Exports one file per loadout. The loadout name is appended to each filename."
+msgstr "每個配置方案匯出一個檔案。配置方案名稱會附加在每個檔名後方。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Font"
+msgstr "字型"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Gem"
+msgstr "寶石"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Gem Quality"
+msgstr "寶石品質"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Generated text for empty item notes"
+msgstr "空白物品備註的產生文字"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Increased Runic Ward Recovery"
+msgstr "提高符文結界回復"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Insert the generated item text at the caret"
+msgstr "在游標位置插入產生的物品文字"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Italic"
+msgstr "斜體"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Item"
+msgstr "物品"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Item base is not supported by the current version."
+msgstr "目前版本不支援此物品基底。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Jewel Socket"
+msgstr "珠寶插槽"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Label:"
+msgstr "標籤:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Leylines:"
+msgstr "地脈:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Limited to: %d"
+msgstr "限定: %d"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Loadout export"
+msgstr "配置方案匯出"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Minion ^xFF9922Rage:"
+msgstr "召喚物 ^xFF9922盛怒:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Mod Browser"
+msgstr "詞綴瀏覽器"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Modifier sorting:"
+msgstr "詞綴排序:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "More Runic Ward Recovery"
+msgstr "更多符文結界恢復"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Net Runic Ward Recovery"
+msgstr "淨符文結界恢復"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "No available variants"
+msgstr "無可用變體"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Note shown on this entry in the exported .build (BuildPlanner) file.\nLeave blank to remove.\n^8Buttons below wrap the selected text in BuildPlanner markup."
+msgstr "顯示於匯出的 .build (BuildPlanner) 檔案中此項目的備註。\n留空即可移除。\n^8下方按鈕會以 BuildPlanner 標記語法包覆所選文字。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Notice: ^7You are updating pob2-i18n (Chinese fork). For official English, please use PathOfBuildingCommunity/PathOfBuilding-PoE2."
+msgstr "注意: ^7你正在更新 pob2-i18n (中文分支)。若需官方英文版，請使用 PathOfBuildingCommunity/PathOfBuilding-PoE2。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Official English (GitHub)"
+msgstr "官方英文版 (GitHub)"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Official English version: ^x4040FFhttps://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2"
+msgstr "官方英文版: ^x4040FFhttps://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Open Folder"
+msgstr "開啟資料夾"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Open the BuildPlanner export folder."
+msgstr "開啟 BuildPlanner 匯出資料夾。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Overrides the automatically calculated total Life of your damageable Companions\nthat can be taken before yours (e.g. Starkonja's Head, Loyalty)"
+msgstr "覆寫系統自動計算的可承受傷害同伴總生命\n此生命會在你的生命之前承受傷害 (例如 禁錮之首、忠誠)"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Overrides the automatically calculated total Life of your damageable Spectres that can be taken before yours"
+msgstr "覆寫系統自動計算的可承受傷害幽魂總生命，此生命會在你的生命之前承受傷害"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Overwrite"
+msgstr "覆寫"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Overwrite?"
+msgstr "確定覆寫?"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Path"
+msgstr "路徑"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "pob2-i18n Fork"
+msgstr "pob2-i18n 分支"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "pob2-i18n Fork v%s"
+msgstr "pob2-i18n 分支 v%s"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "pob2-i18n GitHub: ^x4040FFhttps://github.com/woolkingx/PathOfBuilding-PoE2-i18n"
+msgstr "pob2-i18n GitHub: ^x4040FFhttps://github.com/woolkingx/PathOfBuilding-PoE2-i18n"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Regular"
+msgstr "一般"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Reparse all the inputs in case they have been disabled or they have changed since loading the build or importing"
+msgstr "重新解析所有輸入項，以防在載入構築或匯入後有項目被停用或發生變更"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Requires an active Jewel Socket"
+msgstr "需要啟用中的珠寶插槽"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Requires: Level %d"
+msgstr "需求: 等級 %d"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Reveal the editable absolute save path."
+msgstr "顯示可編輯的絕對儲存路徑。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Rune-Influenced"
+msgstr "符文影響"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Runic Ward"
+msgstr "符文結界"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Runic Ward % Cost"
+msgstr "符文結界 % 消耗"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Runic Ward / s"
+msgstr "每秒符文結界"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Runic Ward Cost"
+msgstr "符文結界消耗"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Runic Ward Cost / s"
+msgstr "每秒符文結界消耗"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Runic Ward on Block"
+msgstr "格擋時符文結界"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Runic Ward Recovery"
+msgstr "符文結界回復"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Runic Ward Regen"
+msgstr "符文結界再生"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Save an empty note to remove it."
+msgstr "儲存空白備註即可移除。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Save this build as a .build file the in-game build planner can load."
+msgstr "將此構築儲存為遊戲內構築規劃器可載入的 .build 檔案。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Score Breakdown:"
+msgstr "評分明細:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Set"
+msgstr "武器組"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Set 1"
+msgstr "武器組 1"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Set 1:"
+msgstr "武器組 1:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Set 2"
+msgstr "武器組 2"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Set 2:"
+msgstr "武器組 2:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Sets the Minion's current Rage.\nRage is capped at Minion's Maximum Rage."
+msgstr "設定召喚物目前的盛怒值。\n盛怒受限於召喚物的最大盛怒。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Shift + Right-Click to add a build note (PoE2 .build export)"
+msgstr "Shift + 右鍵點擊以新增構築備註 (PoE2 .build 匯出)"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Show full path"
+msgstr "顯示完整路徑"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Skills granted by items in weapon slots can only be used in that item's weapon set."
+msgstr "武器欄位中的物品所賦予的技能，只能在該物品所屬的武器組中使用。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Socket Group: Both"
+msgstr "插槽群組: 全部"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Sorting"
+msgstr "排序中"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Sorting %s"
+msgstr "排序中 %s"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Spectre"
+msgstr "幽魂"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Success"
+msgstr "成功"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Summon Spectre"
+msgstr "召喚幽魂"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Tags:"
+msgstr "標籤:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Tamed Companion"
+msgstr "馴服同伴"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "This also implies that the enemy is stunned."
+msgstr "這也代表敵人處於暈眩狀態。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "This skill reserves Spirit in all weapon sets and must be enabled in both sets."
+msgstr "此技能會在所有武器組中保留精魂，因此必須同時在兩個武器組中啟用。"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Total Companion Life override:"
+msgstr "同伴總生命覆寫:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Total Spectre Life override:"
+msgstr "幽魂總生命覆寫:"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Underline"
+msgstr "底線"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Unknown Item"
+msgstr "未知物品"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Unnamed Build"
+msgstr "未命名構築"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Variants: %s"
+msgstr "變體: %s"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Version: %s"
+msgstr "版本: %s"
+
+#. Source: M3 audit-ui-message + calcs_table + pob2-i18n
+msgid "Writes a single file containing the three sets picked above."
+msgstr "寫入包含上述所選三個組合的單一檔案。"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "(match)"
+msgstr "(相同)"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Desert"
+msgstr "沙漠"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Ezomyte City"
+msgstr "艾茲麥城"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Faridun City"
+msgstr "法里頓城"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Forest"
+msgstr "森林"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Grass"
+msgstr "草地"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Mountain"
+msgstr "山脈"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Selecting this option will give you:"
+msgstr "選擇此選項會帶給你:"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Swamp"
+msgstr "沼澤"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "This skill cannot be used with the weapons equipped in Set %d."
+msgstr "此技能無法與武器組 %d 中裝備的武器搭配使用。"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Tip: Press Ctrl+D in the Items tab to disable the display of stat differences."
+msgstr "提示: 在物品頁面按下 Ctrl+D 可停用屬性差異顯示。"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Tip: Press Ctrl+D in the Items tab to enable the display of stat differences."
+msgstr "提示: 在物品頁面按下 Ctrl+D 可啟用屬性差異顯示。"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Toggling this option will give you:"
+msgstr "切換此選項會帶給你:"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Vaal City"
+msgstr "瓦爾城"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "Water"
+msgstr "水域"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "You do not meet the Dexterity requirement of %s"
+msgstr "你未達到以下敏捷需求：%s"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "You do not meet the Intelligence requirement of %s"
+msgstr "你未達到以下智慧需求：%s"
+
+#. Source: M4 review closure (UI concatenations)
+msgid "You do not meet the Strength requirement of %s"
+msgstr "你未達到以下力量需求：%s"

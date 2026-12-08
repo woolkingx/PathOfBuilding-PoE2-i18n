@@ -1323,7 +1323,7 @@ return {
 	["Xibaqua (Divine Flesh)"] = "夏巴夸亚（神圣血肉）",
 	["You are surrounded if there are at least 5 Enemies within 3 metres of you"] = "如果你周围 3 米范围内至少有 5 名敌人,则你被视为被包围",
 	["You can click to select a row so that search begins from there."] = "你可以点击选择一行，让搜索从该处开始。",
-	["You can use Ctrl +/- (or Ctrl+Scroll) to zoom in and out and Ctrl+0 to reset.\nThis field also supports different colors.  Using the caret symbol (^) followed by a Hex code or a number (0-9) will set the color.\nBelow are some common color codes PoB uses:	"] = "你可以使用 Ctrl +/- (或 Ctrl+滚轮) 来缩放大小，并使用 Ctrl+0 来重置。\n此区域也支持不同颜色。使用后面跟着十六进制代码或数字 (0-9) 的插入符 (^) 可以设定颜色。\n下方是一些 PoB 使用的常见颜色:	",
+	["You can use Ctrl +/- (or Ctrl+Scroll) to zoom in and out and Ctrl+0 to reset.\nThis field also supports different colors.  Using the caret symbol (^) followed by a Hex code or a number (0-9) will set the color.\nBelow are some common color codes PoB uses:\t"] = "你可以使用 Ctrl +/- (或 Ctrl+滚轮) 来缩放大小，并使用 Ctrl+0 来重置。\n此区域也支持不同颜色。使用后面跟着十六进制代码或数字 (0-9) 的插入符 (^) 可以设定颜色。\n下方是一些 PoB 使用的常见颜色:\t",
 	["^7%s%s"] = "^7%s%s",
 	["^7Armour Multiplier: x%.2f"] = "^7护甲倍率: x%.2f",
 	["^7Base Attack Speed: %.2f"] = "^7基础攻击速度: %.2f",

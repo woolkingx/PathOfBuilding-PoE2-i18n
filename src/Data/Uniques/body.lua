@@ -7,20 +7,36 @@ Atziri's Splendour
 Sacrificial Regalia
 Source: Drops from unique{Atziri's Vault} in normal{Vaal Temple}
 League: Fate of the Vaal
+Has Alt Variant: true
+Selected Variant: 1
+Selected Alt Variant: 5
 Variant: Helmet
 Variant: Gloves
 Variant: Boots
 Variant: Shield
+Variant: Armour/Evasion/Energy Shield
+Variant: Armour
+Variant: Evasion
+Variant: Energy Shield
+Variant: Armour/Evasion
+Variant: Armour/Energy Shield
+Variant: Evasion/Energy Shield
 Sockets: S S S S S S
 Implicits: 1
 +1 to Level of all Corrupted Skill Gems
 Only Soul Cores can be Socketed in this item
-{variant:3}This item gains bonuses from Socketed Soul Cores as though it was also Boots
-{variant:2}This item gains bonuses from Socketed Soul Cores as though it was also Gloves
-{variant:1}This item gains bonuses from Socketed Soul Cores as though it was also a Helmet
-{variant:4}This item gains bonuses from Socketed Soul Cores as though it was also a Shield
+{variant:3}{group:1}This item gains bonuses from Socketed Soul Cores as though it was also Boots
+{variant:2}{group:1}This item gains bonuses from Socketed Soul Cores as though it was also Gloves
+{variant:1}{group:1}This item gains bonuses from Socketed Soul Cores as though it was also a Helmet
+{variant:4}{group:1}This item gains bonuses from Socketed Soul Cores as though it was also a Shield
 Has no Attribute Requirements
-(80-120)% increased Armour, Evasion and Energy Shield
+{variant:6}{group:2}(200-300)% increased Armour
+{variant:7}{group:2}(200-300)% increased Evasion Rating
+{variant:8}{group:2}(200-300)% increased Energy Shield
+{variant:9}{group:2}(120-180)% increased Armour and Evasion
+{variant:10}{group:2}(120-180)% increased Armour and Energy Shield
+{variant:11}{group:2}(120-180)% increased Evasion and Energy Shield
+{variant:5}{group:2}(80-120)% increased Armour, Evasion and Energy Shield
 +(10-20)% to all Elemental Resistances
 Skills from Corrupted Gems have 50% of Mana Costs Converted to Life Costs
 ]],[[
@@ -73,6 +89,18 @@ Variant: Current
 50% reduced Slowing Potency of Debuffs on You
 (15-20) to (25-30) Physical Thorns damage
 ]],[[
+Geofri's Sanctuary
+Revered Vestments
+League: Runes of Aldur
+Implicits: 1
++1% to all Maximum Elemental Resistances
+(150-200)% increased Armour
++(10-20)% to all Elemental Resistances
+Your maximum Energy Shield is equal to (200-300)% of your Strength
+Maximum Energy Shield cannot be Converted
+Regenerate 2 Life per second for every 10 Intelligence
+Zealot's Oath
+]],[[
 Greed's Embrace
 Vaal Cuirass
 50% increased Strength Requirement
@@ -83,6 +111,7 @@ Vaal Cuirass
 ]],[[
 The Road Warrior
 Raider Plate
+Source: No longer obtainable
 Variant: Pre 0.1.1
 Variant: Current
 {variant:1}(50-100)% increased Armour
@@ -146,6 +175,18 @@ Variant: Current
 {variant:2}+(30-40)% to Fire Resistance
 Cannot be Ignited
 -10 Physical Damage taken from Attack Hits
+]],[[
+The Auspex
+Exquisite Vest
+League: Runes of Aldur
+Implicits: 1
+Grants Skill: Level (1-20) Mist Raven
+(210-240)% increased Evasion Rating
++(70-120) to maximum Life
+100% increased Attribute Requirements
+Chance to Deflect is Lucky while on Low Life
+Enemies in your Presence gain 1 Gruelling Madness each second
+Raven-Touched
 ]],[[
 Briskwrap
 Rhoahide Coat
@@ -225,7 +266,7 @@ Smuggler Coat
 Variant: Pre 0.2.0
 Variant: Pre 0.4.0
 Variant: Current
-(100-150)% increased Evasion Rating
+(250-300)% increased Evasion Rating
 -(15-10)% to Fire Resistance
 +(25-30)% to Cold Resistance
 +(10-15)% to Lightning Resistance
@@ -312,7 +353,8 @@ The Covenant
 Altar Robe
 Variant: Pre 0.4.0
 Variant: Current
-{variant:2}Grants Skill: Level 14 Life Remnants
+Implicits: 1
+{variant:2}Grants Skill: Level (1-20) Life Remnants
 (100-150)% increased Energy Shield
 +(100-150) to maximum Life
 {variant:1}5% of Spell Damage Leeched as Life
@@ -379,6 +421,7 @@ Silk Robe
 Source: Drops from unique{Zarokh, the Temporal}
 Variant: Pre 0.2.0
 Variant: Current
+Requires Level 64
 +(100-150) to maximum Energy Shield
 +(10-20)% to all Elemental Resistances
 (5-30)% of Damage taken Recouped as Life
@@ -521,10 +564,21 @@ Enemies in your Presence are Intimidated
 Pragmatism
 Explorer Armour
 Source: Drops from unique{The King in the Mists} in normal{Crux of Nothingness}
+Requires Level 52
 (200-300)% increased Armour and Evasion
 +(10-20)% to all Elemental Resistances
 -17% to Chaos Resistance
 Charms use no Charges
+]],[[
+The Sunken Vessel
+Knight Armour
+League: Runes of Aldur
+(120-180)% increased Armour and Evasion
++(80-120) to maximum Life
+30% reduced Life Recovery rate
+33% chance to avoid Projectiles
+Physical Damage of Enemies Hitting you is Unlucky
+Convert All Armour to Evasion Rating
 ]],[[
 Widow's Reign
 Knight Armour
@@ -552,6 +606,16 @@ Variant: Current
 Life Leech can Overflow Maximum Life
 (40-60)% reduced Duration of Bleeding on You
 ]],[[
+Decree of Loyalty
+Ancient Mail
+League: Runes of Aldur
+(200-300)% increased Armour and Energy Shield
++(15-25) to Strength and Intelligence
++(1-5)% to Maximum Chaos Resistance
+Convert 1% of maximum Life to twice as much Armour per 1% Chaos Resistance above 0%
+Defend with (150-200)% of Armour while you have Energy Shield
+Damage over Time cannot bypass your Energy Shield
+]],[[
 Enfolding Dawn
 Pilgrim Vestments
 (50-100)% increased Armour and Energy Shield
@@ -569,7 +633,7 @@ Implicits: 1
 (100-150)% increased Armour and Energy Shield
 -10% to Fire Resistance
 {variant:1}+(13-17)% to Chaos Resistance
-{variant:2,3}+(13-17)% to Chaos Resistance
+{variant:2,3}+(17-23)% to Chaos Resistance
 {variant:1}(25-50)% increased Flask Charges gained
 {variant:2}(20-30)% increased Flask Charges gained
 {variant:1,2}50% less Flask Charges used
@@ -623,6 +687,17 @@ Variant: Current
 {variant:1}(20-30)% reduced Totem Life
 +1 to maximum number of Summoned Totems
 Inflicts a random Curse on you when your Totems die, ignoring Curse limit
+]],[[
+The Unleashed
+Revered Vestments
+League: Runes of Aldur
+Implicits: 1
++1% to all Maximum Elemental Resistances
+(150-250)% increased Armour and Energy Shield
++(10-20) to Strength and Intelligence
+(15-25)% of Damage taken from Hits bypasses Energy Shield if Energy Shield is below half
+Gain 1 Runic Binding on Hit with Spells, no more than once every 0.5 seconds
+Lose all Runic Bindings when you Shapeshift to gain that much Unbound Potential
 ]],[[
 Voll's Protector
 {variant:1}Ironclad Vestments
@@ -678,6 +753,17 @@ Variant: Current
 20% less Damage taken if you have not been Hit Recently
 100% increased Evasion Rating if you have been Hit Recently
 ]],[[
+Forgotten Warden
+Primal Markings
+League: Runes of Aldur
+Implicits: 1
+Grants Skill: Level (1-20) Spirit Vessel
++(70-100) to Deflection Rating per 50 missing Energy Shield
+(200-300)% increased Evasion and Energy Shield
++(20-30) to Dexterity
+Companions have (30-50)% increased maximum Life
+(10-15)% of Damage from Deflected Hits is taken from Damageable Companion's Life before you
+]],[[
 Gloomform
 Waxed Jacket
 Variant: Pre 0.1.1
@@ -693,9 +779,8 @@ Anchorite Garb
 Variant: Pre 0.1.1
 Variant: Current
 +(50-70) to maximum Mana
-{variant:2}-15% to Cold Resistance
 {variant:1}+(20-30)% to Lightning Resistance
-{variant:2}+(30-40)% to Lightning Resistance
+{variant:2}+(20-30)% to Lightning Resistance
 20% chance to gain a Power Charge on Hit
 Lose all Power Charges on reaching maximum Power Charges
 Shocks you when you reach maximum Power Charges
@@ -706,7 +791,8 @@ Variant: Pre 0.4.0
 Variant: Pre 0.5.0
 Variant: Current
 (50-80)% increased Evasion and Energy Shield
-+(15-25)% to Lightning Resistance
+-15% to Cold Resistance
++(30-40)% to Lightning Resistance
 {variant:3}(15-30)% increased Energy Shield Recharge Rate
 {variant:1,2}(30-50)% faster start of Energy Shield Recharge
 {variant:2,3}All Damage taken from Hits Contributes to Magnitude of Chill inflicted on you

@@ -4,13 +4,71 @@
 -- Stateless trade mod lookup/matching and item display helper functions
 --
 local m_floor = math.floor
-local dkjson = require "dkjson"
 
-local M = {}
-
-local function tr(text)
+local function translateUI(text)
 	return TranslateUI and TranslateUI(text) or text
 end
+
+-- The stat description data is big and is only needed once a trade lookup actually runs,
+-- so it and its precalculated patterns are built lazily
+local numberPattern = "%%d%+%%.%?%%d*"
+local statDescData
+local function getStatDescData()
+	-- this is not perfect. some currently known issues include:
+	-- death's oath chaos damage line: formatted as a # to # value on trade site which shows 3 to 450. nonsensical
+	-- life flask: immunity frozen/chill. probably caused by pob splitting the mods
+	if statDescData then return statDescData end
+	statDescData = LoadModule("Data/StatDescriptions/stat_descriptions")
+	for _, statDescEntry in ipairs(statDescData) do
+		for _, desc in ipairs(statDescEntry[1] or {}) do
+			-- stat descriptors don't necessarily have the stats ordered from
+			-- left to right. for example a text might have {2} {1}. in this
+			-- case if it also has a canonical stat defined, we need to keep
+			-- track of these group ids to know where the stat actually is. See
+			-- for example:
+			-- "{1}% chance to Trigger Socketed Spells when you Spend at least {0} Life on an\nUpfront Cost to Use or Trigger a Skill, with a 0.1 second Cooldown"
+			local groupIndexes = {}
+			local leftToRightIdx = 1
+			for valueGroup in desc.text:gmatch("{.-}") do
+				local groupIdx = valueGroup:match("{(%d+):?.*}")
+				if groupIdx then
+					table.insert(groupIndexes,
+						-- canonical stat is 1 indexed while group ids are zero indexed
+						tonumber(groupIdx) + 1)
+				else
+					table.insert(groupIndexes, leftToRightIdx)
+				end
+				leftToRightIdx = leftToRightIdx + 1
+			end
+			desc.groupIndexes = groupIndexes
+			-- pob doesn't parse this as a part of other mods
+			desc.text = desc.text:gsub("\nPassage", "")
+			desc.pat = desc.text
+				-- ignore uppercase letters to help custom items match
+				:lower()
+				-- remove minus and plus signs
+				:gsub("%-{", "{")
+				:gsub("%+{", "{")
+				-- escape existing characters
+				:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+				-- match # to # as one block since the trade site uses the midpoint. these don't seem to
+				-- ever have plus or minus signs, and can't be negative as even flat damage turns into
+				-- flat damage against you instead of being negative
+				:gsub("{.-} to {.-}", string.format("(%s to %s)", numberPattern, numberPattern))
+
+				-- match number variables like {}, {0}, {0:-d}, {0:+d}, or {:d}
+				:gsub("{.-}",
+					-- and add optional plus and number signs. this is not necessarily correct as some
+					-- stats do require the plus sign to parse, but this simplifies handling reflected
+					-- mods
+					"%%%+%?(%%%-%?" .. numberPattern .. ")")
+			desc.pat = "^" .. desc.pat .. "$"
+		end
+	end
+	return statDescData
+end
+
+local M = {}
 
 -- Helper: get rarity color code for an item
 --- @param item table
@@ -30,19 +88,23 @@ function M.modLineTemplate(line)
 	return line:gsub("%-?[%d]+%.?[%d]*", "#")
 end
 
--- Helper: extract the first number from a mod line for value comparison
+-- Helper: extract the first number from a mod line for value comparison, or in the case of # to #
+-- mods, the midpoint of that range
 --- @param line string
-function M.modLineValue(line)
+--- @param onlyFromTo? boolean whether we should only check for # to # matches
+function M.modLineValue(line, onlyFromTo)
+	local low, high = line:match("(%-?%d+%.?%d*) to (%-?%d+%.?%d*)")
+	if low and high then
+		return (tonumber(low) + tonumber(high)) / 2
+	elseif onlyFromTo then
+		return nil
+	end
 	return tonumber(line:match("%-?[%d]+%.?[%d]*"))
 end
 
-local _tradeStats
-
 ---@return table? tradeStats
 function M.getTradeStats()
-	if _tradeStats then return _tradeStats end
-	_tradeStats = LoadModule("Data/TradeSiteStats")
-	return _tradeStats
+	return require("Data.TradeSiteStats")
 end
 
 local _optionTradeStatMap
@@ -62,7 +124,7 @@ local function getOptionTradeStatMap(tradeStats)
 					if entry.text:match("#") then
 						-- work around issue where pob splits timeless jewel
 						-- mods into separate mod lines
-						newEntry.pattern = entry.text:gsub("\n.*", ""):gsub("(%+)", "%%+"):gsub("#", "(%%d%+)")
+						newEntry.pattern = entry.text:gsub("\n.*", ""):gsub("(%+)", "%%+"):gsub("#", "(%%d%+)"):lower()
 					end
 					table.insert(optionTradeStatMap[cat.id], newEntry)
 				end
@@ -107,157 +169,148 @@ function M.swapInverse(modLine)
 	return modLine, inverseKey
 end
 
--- checks if the mod should be inverted before query
---- @param tradeId string
---- @param modLine string
---- @param modType string
-function M.shouldBeInverted(tradeId, modLine, modType)
-	local formattedLine = M.formatDatabaseText(M.formatDatabaseText(modLine))
-	local invertedLine, inverseKey = M.swapInverse(formattedLine)
-	invertedLine = invertedLine:gsub("^%-", "")
-	if not inverseKey then
-		return false
-	end
-	for _, category in ipairs(M.getTradeStats() or {}) do
-		if category.id == modType then
-			for _, stat in ipairs(category.entries) do
-				if tradeId == stat.id then
-					-- remove radius jewel extra text
-					local formattedTradeSiteText = M.formatDatabaseText(stat.text)
-					-- there are multiple stat variants on the trade site which are marked with e.g. (Local). None of these seem to be inverted, so we can check for those and return early
-					if formattedTradeSiteText:match(" %(%w+%)$") then
-						return false
-					end
 
-					-- test for inverted mod
-					if inverseKey
-						and ((invertedLine == formattedTradeSiteText)
-							or (invertedLine:gsub("^%+", "") == formattedTradeSiteText)) then
-						return true
-					end
-
-					-- otherwise it's probably not inverted
-					return false
-				end
-			end
-		end
-	end
-	return false
-end
-
--- Helper: normalise data texts to # format
---- @param text string
-function M.formatDatabaseText(text)
-	-- decimal -> integer
-	text = text:gsub("%d+%.%d+", "1")
-	-- (123-124) -> #
-	text = text:gsub("%(%d+%-%d+%)", "#")
-	text = text:gsub("%d+", "#")
-	return text
-end
-
-
--- Helper: find the trade stat ID for a mod line
----@param item         table
----@param modLine      string
----@param modType      string
----@param isDesecrated boolean
----@return number? hash          returned for most mods
----@return string? optionTradeId returned if the mod is an option. e.g. Allocates X
----@return number? value         returned if the mod is an option and uses values. e.g. timeless jewel
-function M.findTradeHash(item, modLine, modType, isDesecrated)
-	local formattedLine = M.formatDatabaseText(modLine)
-	-- the data export splits some mods into different parts, even though they
-	-- are technically just one stat. we handle that here
-	local isUnique = item.rarity == "UNIQUE" or item.rarity == "RELIC"
-	local function findStat(dbMod, ignoreWeights)
-		local excludeTags = (not isUnique) and { default = true } or nil
-		if not ignoreWeights and #(dbMod.weightKey or {}) > 0
-			and not (item:GetModSpawnWeight(dbMod, nil, excludeTags) > 0) then
-			return nil
-		end
-		for tradeHash, description in pairs(dbMod.tradeHashes) do
-			local tradeLine = table.concat(description, "\n")
-			if formattedLine == M.formatDatabaseText(tradeLine) then
-				return tradeHash
-			end
-
-			-- the mod line splitting between the stat export and item parsing
-			-- can be different. hence we test both a combined line and separate
-			-- lines
-			for _, descLine in ipairs(description) do
-				if formattedLine == M.formatDatabaseText(descLine) then
-					return tradeHash
-				end
-			end
-		end
-	end
-
+---@return string? tradeId
+---@return number? value Only returned when applicable (primarily timeless jewels)
+function M.findTradeIdOption(modLine, modType)
+	-- match stringify() behaviour
+	modLine = modLine:gsub("\n", " ")
 	local tradeStats = M.getTradeStats()
 	local optionTradeStatMap = getOptionTradeStatMap(tradeStats)
 	if not tradeStats or not optionTradeStatMap then return end
 
 	for _, v in ipairs(optionTradeStatMap[modType] or {}) do
 		if v.pattern then
-			local match = modLine:match(v.pattern)
+			local match = modLine:lower():match(v.pattern)
 			if match then
-				return nil, v.tradeId, tonumber(match)
+				return v.tradeId, tonumber(match)
 			end
-		elseif v.text == modLine then
-			return nil, v.tradeId
+		elseif v.text:lower() == modLine:lower() then
+			return v.tradeId
 		end
 	end
+end
 
-	-- desecrate-only mods
-	if isDesecrated then
-		for _, dbMod in pairs(data.itemMods.Desecrated) do
-			local tradeHashMaybe = findStat(dbMod, isUnique)
-			if tradeHashMaybe then
-				return tradeHashMaybe
+-- some forms leave the trade site stat out of their text entirely, because that
+-- form is only used when the stat has a known value, which is recorded in the
+-- form's limits. this is for example common with % chance, where 100% chance
+-- omits the chance text
+---@return number? value
+local function impliedValue(statForm, canonical_stat)
+	local limit = statForm.limit and statForm.limit[canonical_stat or 1]
+	return limit and tonumber(limit[1])
+end
+
+local function insertUniqueHash(resultIds, tradeHash)
+	if not isValueInArray(resultIds, tradeHash) then
+		table.insert(resultIds, tradeHash)
+	end
+end
+-- Helper: find the trade stat ID for a mod line
+---@param modLine  string
+---@return table[] results Can include more than one result if the results are ambiguous
+---@return number? value Might be nil if the line has no sensible number value
+---@return boolean shouldNegate whether the mod needs to be negated when given to the trade site
+function M.findTradeHash(modLine)
+	modLine = modLine:lower()
+	local resultIds = {}
+	local value
+	local shouldNegate
+	local extraStat
+	-- time-lost jewels don't have proper stat descriptors and need to be handled separately
+	local timeLostJewelLines = {
+		["^notable passive skills in radius also grant "] = "local_jewel_mod_stats_added_to_notable_passives",
+		["^small passive skills in radius also grant "] = "local_jewel_mod_stats_added_to_small_passives",
+	}
+	for pat, stat in pairs(timeLostJewelLines) do
+		if modLine:match(pat) then
+			modLine = modLine:lower():gsub(pat, "")
+			extraStat = stat
+			break
+		end
+	end
+	for _, statDescEntry in ipairs(getStatDescData()) do
+		local statDescriptions = statDescEntry[1]
+		if not statDescriptions then
+			goto continue
+		end
+		-- by default, the trade site uses the first form listed in the stat descriptions, but there
+		-- can be a flag that says otherwise
+		-- the stat descriptions default to using the first stat for the trade site, but this
+		-- flag can define it to be another one
+		local canonical_stat
+		local canonical_negated = false
+		for statFormIdx, statForm in ipairs(statDescriptions) do
+			local negate = false
+			for _, flag in ipairs(statForm) do
+				if (flag.k == "negate" or flag.k == "negate_and_double") and flag.v == 1 then
+					negate = true
+				end
+				if flag.k == "canonical_stat" then
+					canonical_stat = flag.v
+				end
+				if statFormIdx == 1 or (flag.k == "canonical_line" and flag.v) then
+					-- canonical_line = desc_idx
+					canonical_negated = negate
+				end
 			end
 		end
-	end
-	-- corruptions
-	if modType == "enchant" then
-		for _, dbMod in pairs(data.itemMods.Corruption) do
-			local tradeHashMaybe = findStat(dbMod)
-			if tradeHashMaybe then
-				return tradeHashMaybe
+		for _, statForm in ipairs(statDescriptions) do
+			local negate = false
+			for _, flag in ipairs(statForm) do
+				if (flag.k == "negate" or flag.k == "negate_and_double") and flag.v == 1 then
+					negate = true
+				end
+			end
+			-- stat has no variables
+			if modLine == statForm.text:lower() then
+				local tradeHash = HashStats(statDescEntry.stats, extraStat)
+				insertUniqueHash(resultIds, tradeHash)
+				shouldNegate = false
+				-- it's hard to know the correct value, but many stats have a form with no variables when the chance to do something is 100%. this should assign a value for those
+				value = impliedValue(statForm, canonical_stat)
+				goto continue
+			end
+			-- ensure no false positives by requiring a full line match. this is not possible in gmatch as it doesn't support ^
+			if modLine:match(statForm.pat) then
+				local idx = 1
+				local matchedCanonical = false
+				local matches = { modLine:match(statForm.pat) }
+				for _, match in ipairs(matches) do
+					-- note that if the desired value isn't the first match and this is a # to #,
+					-- this will break as it contains two values. however, there is only a single
+					-- example where # to # are not the first two values currently
+					local number = tonumber(match) or M.modLineValue(match)
+					-- we assume that the desired trade value is either the
+					-- first value from the left, or defined by a canonical_stat
+					-- flag, which refers to the ids which are in the stat
+					-- descriptor, e.g. {2}
+					if number and (not canonical_stat) or (statForm.groupIndexes[idx] == canonical_stat) then
+						shouldNegate = negate ~= canonical_negated
+						local tradeHash = HashStats(statDescEntry.stats, extraStat)
+						insertUniqueHash(resultIds, tradeHash)
+						value = number
+						matchedCanonical = true
+						break
+					end
+					idx = idx + 1
+				end
+				-- the canonical stat is missing from the form text: take it
+				-- from the limits. this can be e.g. 100% chance omitting the
+				-- chance.
+				if canonical_stat and not matchedCanonical then
+					local implied = impliedValue(statForm, canonical_stat)
+					if implied then
+						shouldNegate = negate ~= canonical_negated
+						insertUniqueHash(resultIds, HashStats(statDescEntry.stats, extraStat))
+						value = implied
+					end
+				end
 			end
 		end
-		-- most implicit and explicit applicable to the type
-	elseif modType == "implicit" or modType == "explicit" then
-		for _, dbMod in pairs(item.affixes) do
-			local tradeHashMaybe = findStat(dbMod)
-			if tradeHashMaybe then
-				return tradeHashMaybe
-			end
-		end
+		::continue::
 	end
-	-- special mods with weird weights
-	for _, dbMod in pairs(data.itemMods.Exclusive) do
-		local tradeHashMaybe = findStat(dbMod, true)
-		if tradeHashMaybe then
-			return tradeHashMaybe
-		end
-	end
-	-- charm mods
-	if item.base and item.base.type == "Charm" then
-		for _, dbMod in pairs(data.itemMods.Charm) do
-			-- charms don't seem to have any spawn weights, so allow the default tag here
-			local tradeHashMaybe = findStat(dbMod, true)
-			if tradeHashMaybe then
-				return tradeHashMaybe
-			end
-		end
-	end
-	-- essence mods don't seem to have spawn weights and are tested last
-	for _, dbMod in pairs(data.itemMods.Item) do
-		local tradeHashMaybe = findStat(dbMod, true)
-		if tradeHashMaybe then
-			return tradeHashMaybe
-		end
-	end
+	return resultIds, value, shouldNegate
 end
 
 -- Map slot name + item type to (trade API category string, itemCategoryTags key).
@@ -347,16 +400,16 @@ end
 --- @param cItem table
 function M.getSlotDiffLabel(pItem, cItem)
 	if not pItem and not cItem then
-		return "^8(both empty)"
+		return "^8" .. translateUI("(both empty)")
 	end
 	if pItem and cItem and pItem.name == cItem.name then
-		return colorCodes.POSITIVE .. "(match)"
+		return colorCodes.POSITIVE .. translateUI("(match)")
 	elseif not pItem then
-		return colorCodes.NEGATIVE .. "(missing)"
+		return colorCodes.NEGATIVE .. translateUI("(missing)")
 	elseif not cItem then
-		return colorCodes.TIP .. "(extra)"
+		return colorCodes.TIP .. translateUI("(extra)")
 	else
-		return colorCodes.WARNING .. "(different)"
+		return colorCodes.WARNING .. translateUI("(different)")
 	end
 end
 
@@ -399,24 +452,24 @@ function M.drawCopyButtons(cursorX, cursorY, btnStartX, btnY, slotMissing, copyB
 	-- "Buy" button
 	local b3Hover = cursorX >= btn3X and cursorX < btn3X + buyW
 		and cursorY >= btnY and cursorY < btnY + btnH
-	drawBtn(btn3X, buyW, b3Hover, tr("^7Buy"))
+	drawBtn(btn3X, buyW, b3Hover, "^7" .. translateUI("Buy"))
 
 	-- "Copy" button
 	local b1Hover = cursorX >= btn1X and cursorX < btn1X + btnW
 		and cursorY >= btnY and cursorY < btnY + btnH
-	drawBtn(btn1X, btnW, b1Hover, tr("^7Copy"))
+	drawBtn(btn1X, btnW, b1Hover, "^7" .. translateUI("Copy"))
 
 	local b2Hover
 	if slotMissing then
 		-- Show "Missing slot" label instead of Equip button
 		SetDrawColor(1, 1, 1)
-		DrawString(btn2X + equipW / 2, btnY + 1, "CENTER_X", 14, "VAR", tr("^xBBBBBBMissing slot"))
+		DrawString(btn2X + equipW / 2, btnY + 1, "CENTER_X", 14, "VAR", "^xBBBBBB" .. translateUI("Missing slot"))
 		b2Hover = false
 	else
 		-- "Equip" button
 		b2Hover = cursorX >= btn2X and cursorX < btn2X + equipW
 			and cursorY >= btnY and cursorY < btnY + btnH
-		drawBtn(btn2X, equipW, b2Hover, tr("^7Equip"))
+		drawBtn(btn2X, equipW, b2Hover, "^7" .. translateUI("Equip"))
 	end
 
 	return b1Hover, b2Hover, b3Hover, btn2X, btnY, equipW, btnH
@@ -449,7 +502,7 @@ local ITEM_BOX_H = 20
 
 function M.drawCompactSlotRow(drawY, slotLabel, pItem, cItem,
 	colWidth, cursorX, cursorY, maxLabelW, primaryItemsTab, compareItemsTab, pWarn, cWarn, slotMissing,
-	copyBtnW, copyBtnH, buyBtnW, equipBtnW, xOffset)
+	copyBtnW, copyBtnH, buyBtnW, equipBtnW, xOffset, shouldUnderlineLabel)
 
 	xOffset = xOffset or 0
 	local pName = pItem and pItem.name or "(empty)"
@@ -479,7 +532,13 @@ function M.drawCompactSlotRow(drawY, slotLabel, pItem, cItem,
 
 	-- Draw slot label
 	SetDrawColor(1, 1, 1)
-	DrawString(labelX, drawY + 2, "LEFT", 16, "VAR", "^7" .. slotLabel .. ":")
+	local labelText = "^7" .. slotLabel .. ":"
+	DrawString(labelX, drawY + 2, "LEFT", 16, "VAR", labelText)
+
+	if shouldUnderlineLabel then
+		local labelW = DrawStringWidth(16, "VAR", labelText)
+		DrawImage(nil, labelX, drawY + 2 + 16, labelW, 1)
+	end
 
 	-- Draw primary item box
 	local pBorderGray = pHover and 0.5 or 0.33
@@ -528,4 +587,36 @@ function M.drawCompactSlotRow(drawY, slotLabel, pItem, cItem,
 		hoverItem, hoverItemsTab, hoverBoxX, hoverBoxY, hoverBoxW, hoverBoxH
 end
 
+-- Helper: create a numeric EditControl without +/- spinner buttons, and
+-- with a preset changeFunc intended for mod values
+function M.newPlainNumericEdit(anchor, rect, init, prompt, limit, integer, changeFunc)
+	local format = integer and "%D" or "^%d."
+	local ctrl = new("EditControl"):EditControl(anchor, rect, init, prompt, format, limit, changeFunc)
+	-- Remove the +/- spinner buttons that "%D" filter triggers
+	ctrl.isNumeric = false
+	if ctrl.controls then
+		if ctrl.controls.buttonDown then ctrl.controls.buttonDown.shown = false end
+		if ctrl.controls.buttonUp then ctrl.controls.buttonUp.shown = false end
+	end
+	return ctrl
+end
+
+
+---@param str string String which will be encoded
+---@return string? result The given string, gzipped and then Base64URL encoded
+function M.B64GzipEncode(str)
+	local b64 = require("base64")
+	local deflated = Deflate(str, true)
+	if not deflated then return end
+	return b64.encode(deflated):gsub("%+", "-"):gsub("/", "_")
+end
+
+---@param str string String which will be decoded
+---@return string? result The given string, Base64URL decoded and the ungzipped
+function M.B64GzipDecode(str)
+	local b64 = require("base64")
+	local data = b64.decode(str:gsub("%-", "+"):gsub("_", "/"))
+	if not data then return end
+	return Inflate(data)
+end
 return M

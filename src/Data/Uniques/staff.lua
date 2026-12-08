@@ -18,6 +18,7 @@ Spells which cost Life Gain (80-120)% of Damage as Extra Physical Damage
 The Burden of Shadows
 Chiming Staff
 Source: Drops from unique{The King in the Mists} in normal{Crux of Nothingness}
+Requires Level 56
 Implicits: 1
 Grants Skill: Level (1-20) Sigil of Power
 (20-30)% increased Cast Speed
@@ -52,12 +53,23 @@ Grants Skill: Level (1-20) Spark
 {variant:2}(20-40)% increased chance to Shock
 Trigger Spark Skill on killing a Shocked Enemy
 ]],[[
+The Raven's Flock
+Perching Staff
+League: Runes of Aldur
+Implicits: 1
+Grants Skill: Level (1-20) Spiraling Conspiracy
+(8-16)% increased Cast Speed
++(20-30) to Intelligence
+Minions deal (80-120)% increased Damage
+Minions have (10-20)% chance to inflict Gruelling Madness on Hit
+(30-50)% increased Spirit Reservation Efficiency
+]],[[
 The Searing Touch
 Pyrophyte Staff
 Variant: Pre 0.4.0
 Variant: Current
 Implicits: 1
-Grants Skill: Level (1-20) Living Bomb
+Grants Skill: Level (1-20) Solar Orb
 (80-120)% increased Fire Damage
 (10-20)% increased Cast Speed
 100% increased Flammability Magnitude
@@ -128,6 +140,17 @@ Source: Drops from unique{Kosis, The Revelation}
 100% increased Elemental Damage
 Trigger skills refund half of Energy spent
 ]],[[
+Duality
+Warding Quarterstaff
+League: Runes of Aldur
+Implicits: 1
++(30-50) to maximum Runic Ward
+(200-300)% increased Physical Damage
++(20-30)% to Critical Damage Bonus
+(12-22)% increased Attack Speed
+Gain Finality for 0.5 seconds per Combo expended when using Skills
+Gain (500-1000) Guard for 0.5 seconds per Combo expended when using Skills
+]],[[
 Matsya
 Crescent Quarterstaff
 Variant: Pre 0.1.1
@@ -181,6 +204,7 @@ League: Rise of the Abyssal
 Has Alt Variant: true
 Has Alt Variant Two: true
 Has Alt Variant Three: true
+Crafted: true
 Selected Variant: 7
 Selected Alt Variant: 8
 Selected Alt Variant Two: 9
@@ -197,26 +221,26 @@ Variant: Chaos Damage and Curse
 Variant: Spell Physical Damage and Bleed Chance
 Variant: Chaos Damage and Explode
 Variant: Unholy Might
-Implicits: 1
+Implicits: 7
 Grants Skill: Level (1-20) Feast of Flesh
-(60-80)% increased Desecrated Modifier magnitudes
-{variant:9}(100-160)% increased Chaos Damage
-{variant:11}(100-160)% increased Chaos Damage
-{variant:10}(100-160)% increased Spell Physical Damage
-{variant:8}+(40-60) to Spirit
-{variant:7}(10-20)% increased Duration of Elemental Ailments on Enemies
-{variant:7}(100-160)% increased Elemental Damage
-{variant:11}Enemies you kill have a (5-10)% chance to explode, dealing a quarter of their maximum Life as Chaos damage
-{variant:9}Enemies you Curse have -(8-5)% to Chaos Resistance
-{variant:10}(20-30)% chance to inflict Bleeding on Hit
-{variant:8}(6-10)% increased Spirit Reservation Efficiency
-{variant:12}(28-56)% increased Magnitude of Unholy Might buffs you grant
-{variant:12}You have Unholy Might
 {variant:1}Grants Skill: Level (1-20) His Dark Horizon
 {variant:2}Grants Skill: Level (1-20) His Foul Emergence
 {variant:3}Grants Skill: Level (1-20) His Grave Command
 {variant:4}Grants Skill: Level (1-20) His Scattering Calamity
 {variant:5}Grants Skill: Level (1-20) His Vile Intrusion
 {variant:6}Grants Skill: Level (1-20) His Winnowing Flame
+(60-80)% increased Desecrated Modifier magnitudes
+{variant:9}{desecrated}(100-160)% increased Chaos Damage
+{variant:11}{desecrated}(100-160)% increased Chaos Damage
+{variant:10}{desecrated}(100-160)% increased Spell Physical Damage
+{variant:8}{desecrated}+(40-60) to Spirit
+{variant:7}{desecrated}(10-20)% increased Duration of Elemental Ailments on Enemies
+{variant:7}{desecrated}(100-160)% increased Elemental Damage
+{variant:11}{desecrated}Enemies you kill have a (5-10)% chance to explode, dealing a quarter of their maximum Life as Chaos damage
+{variant:9}{desecrated}Enemies you Curse have -(8-5)% to Chaos Resistance
+{variant:10}{desecrated}(20-30)% chance to inflict Bleeding on Hit
+{variant:8}{desecrated}(6-10)% increased Spirit Reservation Efficiency
+{variant:12}{desecrated}(28-56)% increased Magnitude of Unholy Might buffs you grant
+{variant:12}{desecrated}You have Unholy Might
 ]],
 }

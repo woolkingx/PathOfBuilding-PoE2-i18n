@@ -19,9 +19,11 @@ local function downloadFileText(source, file)
 		end
 		local text = ""
 		local easy = curl.easy()
-		local escapedUrl = source..easy:escape(file)
+		local escapedUrl = source..easy:escape((file:gsub("{space}", " ")))
 		easy:setopt_url(escapedUrl)
 		easy:setopt(curl.OPT_ACCEPT_ENCODING, "")
+		easy:setopt(curl.OPT_FOLLOWLOCATION, 1)
+		easy:setopt(curl.OPT_FAILONERROR, 1)
 		if connectionProtocol then
 			easy:setopt(curl.OPT_IPRESOLVE, connectionProtocol)
 		end
@@ -55,9 +57,11 @@ local function downloadFile(source, file, outName)
 			ConPrintf("Retrying... (%d of 5)", i)
 		end
 		local easy = curl.easy()
-		local escapedUrl = source..easy:escape(file)
+		local escapedUrl = source..easy:escape((file:gsub("{space}", " ")))
 		easy:setopt_url(escapedUrl)
 		easy:setopt(curl.OPT_ACCEPT_ENCODING, "")
+		easy:setopt(curl.OPT_FOLLOWLOCATION, 1)
+		easy:setopt(curl.OPT_FAILONERROR, 1)
 		if connectionProtocol then
 			easy:setopt(curl.OPT_IPRESOLVE, connectionProtocol)
 		end
@@ -69,11 +73,11 @@ local function downloadFile(source, file, outName)
 			easy:setopt(curl.OPT_SSL_VERIFYHOST, 0)
 			ConPrintf("SSL verification disabled")
 		end
-		local file = io.open(outName, "wb+")
-		easy:setopt_writefunction(file)
+		local outFile = io.open(outName, "wb+")
+		easy:setopt_writefunction(outFile)
 		local _, error = easy:perform()
 		easy:close()
-		file:close()
+		outFile:close()
 		if not error then
 			return true
 		end
@@ -156,11 +160,12 @@ if remoteManXML and remoteManXML[1].elem == "PoBVersion" then
 				remoteSources[node.attrib.part][node.attrib.platform or "any"] = node.attrib.url
 			elseif node.elem == "File" then
 				if not node.attrib.platform or node.attrib.platform == localPlatform then
+					local cleanName = node.attrib.name:gsub("{space}", " ")
 					local fullPath
 					if node.attrib.part == "runtime" then
-						fullPath = runtimePath .. "/" .. node.attrib.name
+						fullPath = runtimePath .. "/" .. cleanName
 					else
-						fullPath = scriptPath .. "/" .. node.attrib.name
+						fullPath = scriptPath .. "/" .. cleanName
 					end
 					remoteFiles[node.attrib.name] = { sha1 = node.attrib.sha1, part = node.attrib.part, platform = node.attrib.platform, fullPath = fullPath }
 				end
@@ -178,10 +183,11 @@ local updateFiles = { }
 for name, data in pairs(remoteFiles) do
 	data.name = name
 	local sanitizedName = name:gsub("{space}", " ")
+	local localEntry = localFiles[name] or localFiles[sanitizedName]
 	if (not localFiles[name] or localFiles[name].sha1 ~= data.sha1) and (not localFiles[sanitizedName] or localFiles[sanitizedName].sha1 ~= data.sha1) then
 		table.insert(updateFiles, data)
-	elseif localFiles[name] then
-		local file = io.open(localFiles[name].fullPath, "rb")
+	elseif localEntry then
+		local file = io.open(localEntry.fullPath, "rb")
 		if not file then
 			ConPrintf("Warning: '%s' doesn't exist, it will be re-downloaded", data.name)
 			table.insert(updateFiles, data)
@@ -237,7 +243,7 @@ for index, data in ipairs(updateFiles) do
 		end
 		local zip = zipFiles[zipName]
 		if zip then
-			local zippedFile = zip:OpenFile(data.name)
+			local zippedFile = zip:OpenFile((data.name:gsub("{space}", " ")))
 			if zippedFile then
 				local file = io.open(fileName, "wb+")
 				file:write(zippedFile:Read("*a"))
@@ -323,7 +329,7 @@ for _, data in pairs(deleteFiles) do
 	table.insert(ops, 'delete "'..data.fullPath..'"')
 end
 table.insert(ops, 'move "'..scriptPath..'/Update/manifest.xml" "'..scriptPath..'/manifest.xml"')
-if updateMode == "basic" then
+if updateMode == "basic" and runtimeExecutable then
 	-- Update script will need to relaunch the normal environment after updating
 	table.insert(opsRuntime, 'start "'..runtimeExecutable..'"')
 	local opRuntimeFile = io.open(scriptPath.."/Update/opFileRuntime.txt", "w+")

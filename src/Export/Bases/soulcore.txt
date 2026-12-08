@@ -1,5 +1,5 @@
 -- Item data (c) Grinding Gear Games
-local itemBases = ...
+return function(itemBases)
 
 #type SoulCore
 #baseMatch Metadata/Items/SoulCores/SoulCore
@@ -18,6 +18,8 @@ local itemBases = ...
 #type Idol
 #baseMatch Metadata/Items/SoulCores/Talisman
 #baseMatch Metadata/Items/SoulCores/Idol
+#baseMatch Metadata/Items/SoulCores/Carved
 
 #type CongealedMist
 #baseMatch Metadata/Items/SoulCores/AugmentAnoint
+end

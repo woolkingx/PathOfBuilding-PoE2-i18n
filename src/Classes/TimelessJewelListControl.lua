@@ -8,23 +8,30 @@ local m_random = math.random
 local m_min = math.min
 local m_max = math.max
 local t_concat = table.concat
-local s_format = string.format
 
-local function tr(text)
+local function translateUI(text)
 	return TranslateUI and TranslateUI(text) or text
 end
 
 local function formatUI(text, ...)
-	return FormatUI and FormatUI(text, ...) or s_format(text, ...)
+	return FormatUI and FormatUI(text, ...) or string.format(text, ...)
 end
 
-local TimelessJewelListControlClass = newClass("TimelessJewelListControl", "ListControl", function(self, anchor, rect, build)
+local function trPassive(text)
+	return TranslatePassive and TranslatePassive(text) or text
+end
+
+---@class TimelessJewelListControl: ListControl
+local TimelessJewelListControlClass = newClass("TimelessJewelListControl", "ListControl")
+
+function TimelessJewelListControlClass:TimelessJewelListControl(anchor, rect, build)
 	self.build = build
 	self.sharedList = self.build.timelessData.sharedResults or { }
 	self.list = self.build.timelessData.searchResults or { }
-	self.ListControl(anchor, rect, 16, true, false, self.list)
+	self:ListControl(anchor, rect, 16, true, false, self.list)
 	self.selIndex = nil
-end)
+	return self
+end
 
 function TimelessJewelListControlClass:Draw(viewPort, noTooltip)
 	self.noTooltip = noTooltip
@@ -71,29 +78,29 @@ function TimelessJewelListControlClass:AddValueTooltip(tooltip, index, data)
 	tooltip:Clear()
 	if not self.noTooltip then
 		if self.list[index].label:match("B2B2B2") == nil then
-			tooltip:AddLine(16, tr("^7Double click to add this jewel to your build."))
+			tooltip:AddLine(16, "^7Double click to add this jewel to your build.")
 		else
-			tooltip:AddLine(16, formatUI("^7%s %s was successfully added to your build.", self.sharedList.type.label, data.seed))
+			tooltip:AddLine(16, formatUI("^7%s %s was successfully added to your build.", translateUI(self.sharedList.type.label), tostring(data.seed)))
 		end
 		local treeData = self.build.spec.tree
 		local sortedNodeLists = { }
 		for legionId, desiredNode in pairs(self.sharedList.desiredNodes) do
 			if self.list[index][legionId] then
 				if self.list[index][legionId].targetNodeNames and #self.list[index][legionId].targetNodeNames > 0 then
-					sortedNodeLists[desiredNode.desiredIdx] = "^7        " .. desiredNode.displayName .. ":\n^8                " .. t_concat(self.list[index][legionId].targetNodeNames, "\n                ")
+					sortedNodeLists[desiredNode.desiredIdx] = "^7        " .. trPassive(desiredNode.displayName) .. ":\n^8                " .. t_concat(self.list[index][legionId].targetNodeNames, "\n                ")
 				else
-					sortedNodeLists[desiredNode.desiredIdx] = "^7        " .. desiredNode.displayName .. ":\n^8                None"
+					sortedNodeLists[desiredNode.desiredIdx] = "^7        " .. trPassive(desiredNode.displayName) .. ":\n^8                " .. translateUI("None")
 				end
 			end
 		end
 		if next(sortedNodeLists) then
-			tooltip:AddLine(16, tr("^7Node List:"))
+			tooltip:AddLine(16, "^7Node List:")
 			for _, sortedNodeList in pairs(sortedNodeLists) do
 				tooltip:AddLine(16, sortedNodeList)
 			end
 		end
 		if data.total > 0 then
-			tooltip:AddLine(16, formatUI("^7Combined Node Weight: %s", data.total))
+			tooltip:AddLine(16, formatUI("^7Combined Node Weight: %s", tostring(data.total)))
 		end
 	end
 end
@@ -236,7 +243,7 @@ Passives in radius are Conquered by the Templars
 Historic
 ]]
 		end
-		local item = new("Item", itemData)
+		local item = new("Item"):Item(itemData)
 		self.build.itemsTab:AddItem(item, true)
 		self.build.itemsTab:PopulateSlots()
 		self.list[index].label = "^xB2B2B2" .. self.list[index].label

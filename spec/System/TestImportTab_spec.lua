@@ -47,17 +47,18 @@ describe("ImportTab", function()
 	it("imports Split Personality alternate class start from character JSON", function()
 		local spec = build.spec
 		local socketNode = spec.nodes[60735]
-		local rangerStartPassive = spec.nodes[56651]
+		local templarStartPassive = spec.nodes[13855]
 		assert.is_not_nil(socketNode)
-		assert.is_not_nil(rangerStartPassive)
+		assert.is_not_nil(templarStartPassive)
+		assert.is_nil(spec.tree.classNameMap.Templar)
+		assert.are.equals(61525, spec.tree.classStartNodeNameMap.Templar)
 
-		local hashes = { socketNode.id, rangerStartPassive.id }
+		local hashes = { socketNode.id, templarStartPassive.id }
 		for _, pathNode in ipairs(socketNode.path or { }) do
 			table.insert(hashes, pathNode.id)
 		end
 
-		local rangerStart = spec.nodes[spec.tree.classes[spec.tree.classNameMap.Ranger].startNodeId]
-		local importPayload = {
+		build.importTab:ImportPassiveTreeAndJewels({
 			name = "Split Import Test",
 			class = "Witch2",
 			league = "Test",
@@ -73,7 +74,7 @@ describe("ImportTab", function()
 					ilvl = 84,
 					properties = { },
 					explicitMods = {
-						"Can Allocate Passive Skills from the Ranger's starting point",
+						"Can Allocate Passive Skills from the Templar's starting point",
 					},
 				},
 			},
@@ -84,17 +85,74 @@ describe("ImportTab", function()
 				jewel_data = { },
 				quest_stats = { },
 			},
-		}
-
-		build.importTab:ImportPassiveTreeAndJewels(importPayload)
+		})
 
 		local importedSpec = build.spec
 		local importedJewel = build.itemsTab.items[importedSpec.jewels[socketNode.id]]
-		assert.are.equals("Ranger", importedJewel.jewelData.alternateClassStart)
+		assert.are.equals("Templar", importedJewel.jewelData.alternateClassStart)
+		assert.are.equals(0, importedSpec.nodes[spec.tree.classStartNodeNameMap.Templar].pathDist)
+		assert.True(importedSpec.nodes[templarStartPassive.id].alloc)
+		assert.True(importedSpec.nodes[templarStartPassive.id].connectedToStart)
+	end)
 
-		assert.are.equals(0, importedSpec.nodes[rangerStart.id].pathDist)
-		assert.True(importedSpec.nodes[rangerStartPassive.id].alloc)
-		assert.True(importedSpec.nodes[rangerStartPassive.id].connectedToStart)
+	it("imports the Runic Ward item property", function()
+		build.importTab:ImportItem({
+			id = "runic-ward-test",
+			frameType = 0,
+			name = "",
+			typeLine = "Runeforged Sentinel Greathelm",
+			inventoryId = "Helm",
+			ilvl = 52,
+			properties = { { name = "[Ward|Runic Ward]", values = { { "180", 0 } } } },
+		})
+
+		local item = build.itemsTab.items[build.itemsTab.slots["Helmet"].selItemId]
+		assert.is_truthy(item.raw:match("Runic Ward: 180"))
+	end)
+end)
+
+describe("ImportTab BuildPlanner export option", function()
+	before_each(function()
+		newBuild()
+	end)
+
+	it("defaults to true and persists false and true XML values", function()
+		local importTab = build.importTab
+		local option = importTab.controls.buildPlannerUseGeneratedItemText
+
+		assert.are.equal("Tree", StripEscapes(importTab.controls.buildPlannerTreeLabel.label))
+		assert.are.equal("Skill", StripEscapes(importTab.controls.buildPlannerSkillLabel.label))
+		assert.are.equal("Item", StripEscapes(importTab.controls.buildPlannerItemLabel.label))
+		assert.are.equal("TOPLEFT", option.anchor.point)
+		assert.are.equal(importTab.controls.buildPlannerSpec, option.anchor.other)
+		assert.is_true(option.labelRight)
+		assert.is_true(option.state)
+		local xml = {}
+		importTab:Save(xml)
+		assert.are.equal("true", xml.attrib.useGeneratedItemText)
+
+		importTab:Load({ attrib = { useGeneratedItemText = "false" } })
+		assert.is_false(option.state)
+		importTab:Load({ attrib = { useGeneratedItemText = "true" } })
+		assert.is_true(option.state)
+		importTab:Load({ attrib = {} })
+		assert.is_true(option.state)
+
+		option.state = false
+		importTab:Save(xml)
+		assert.are.equal("false", xml.attrib.useGeneratedItemText)
+	end)
+
+	it("marks the build modified when toggled", function()
+		local option = build.importTab.controls.buildPlannerUseGeneratedItemText
+		build.modFlag = false
+		option.IsShown = function() return true end
+		option.IsMouseOver = function() return true end
+		option:OnKeyDown("LEFTBUTTON")
+		option:OnKeyUp("LEFTBUTTON")
+
+		assert.is_false(option.state)
+		assert.is_true(build.modFlag)
 	end)
 end)
 

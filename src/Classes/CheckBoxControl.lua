@@ -3,15 +3,29 @@
 -- Class: Check Box Control
 -- Basic check box control.
 --
-local CheckBoxClass = newClass("CheckBoxControl", "Control", "TooltipHost", function(self, anchor, rect, label, changeFunc, tooltipText, initialState)
+---@class CheckBoxControl: Control, TooltipHost
+local CheckBoxClass = newClass("CheckBoxControl", "Control", "TooltipHost")
+
+function CheckBoxClass:CheckBoxControl(anchor, rect, label, changeFunc, tooltipText, initialState)
 	rect[4] = rect[3] or 0
-	self.Control(anchor, rect)
-	self.TooltipHost(tooltipText)
+	self:Control(anchor, rect)
+	self:TooltipHost(tooltipText)
 	self.label = label
+	self:UpdateLabelWidth()
 	self.changeFunc = changeFunc
 	self.state = initialState
 	self.checkImage = nil
-end)
+	return self
+end
+
+function CheckBoxClass:UpdateLabelWidth()
+	local label = self:TranslateLabel(self:GetProperty("label"))
+	if label ~= self._labelWidthText then
+		self._labelWidthText = label
+		self.labelWidth = label and (DrawStringWidth(self.width - 4, "VAR", label) + 5) or 0
+	end
+	return label, self.labelWidth
+end
 
 function CheckBoxClass:IsMouseOver()
 	if not self:IsShown() then
@@ -22,16 +36,18 @@ function CheckBoxClass:IsMouseOver()
 	local cursorX, cursorY = GetCursorPos()
 
 	-- move x left by label width, increase width by label width
-	local label = self:TranslateLabel(self:GetProperty("label"))
+	local label, labelWidth = self:UpdateLabelWidth()
 	if label then
-		local labelWidth = DrawStringWidth(self.width - 4, "VAR", label) + 5
-		x = x - labelWidth
 		width = width + labelWidth
+		if not self.labelRight then
+			x = x - labelWidth
+		end
 	end
 	return cursorX >= x and cursorY >= y and cursorX < x + width and cursorY < y + height
 end
 
 function CheckBoxClass:Draw(viewPort, noTooltip)
+	self:UpdateLabelWidth()
 	local x, y = self:GetPos()
 	local size = self.width
 	local enabled = self:IsEnabled()
@@ -71,7 +87,7 @@ function CheckBoxClass:Draw(viewPort, noTooltip)
 		else
 			SetDrawColor(0.5, 0.5, 0.5)
 		end
-		DrawImage(self.checkImage.handle, x + 1, y + 1, size - 2, size - 2, self.checkImage[1])
+		DrawImage(self.checkImage.handle, x + 1, y + 1, size - 2, size - 2, unpack(self.checkImage))
 	else
 		if self.state then
 			if not enabled then
@@ -91,7 +107,11 @@ function CheckBoxClass:Draw(viewPort, noTooltip)
 	end
 	local label = self:TranslateLabel(self:GetProperty("label"))
 	if label then
-		DrawString(x - 5, y + 2, "RIGHT_X", size - 4, "VAR", label)
+		if self.labelRight then
+			DrawString(x + size + 5, y + 2, "LEFT", size - 4, "VAR", label)
+		else
+			DrawString(x - 5, y + 2, "RIGHT_X", size - 4, "VAR", label)
+		end
 	end
 	if mOver and not noTooltip then
 		SetDrawLayer(nil, 100)

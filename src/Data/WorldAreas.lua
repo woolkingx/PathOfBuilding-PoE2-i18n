@@ -2,7 +2,7 @@
 -- Path of Building
 -- World Area Data (c) Grinding Gear Games
 
-local worldAreas, _ = ...
+return function(worldAreas)
 
 worldAreas["CharacterSelect"] = {
 	name = "Character Select (Act 1)",
@@ -1000,6 +1000,54 @@ worldAreas["HideoutVampireManor"] = {
 	},
 }
 
+worldAreas["HideoutRemidusMonastery_"] = {
+	name = "Saints End Monastery Hideout (Act 1)",
+	baseName = "Saints End Monastery Hideout",
+	tags = {  },
+	act = 1,
+	level = 65,
+	isMap = false,
+	isHideout = true,
+	monsterVarieties = {
+	},
+}
+
+worldAreas["HideoutBlankIce"] = {
+	name = "Frozen Lake Hideout (Act 1)",
+	baseName = "Frozen Lake Hideout",
+	tags = {  },
+	act = 1,
+	level = 65,
+	isMap = false,
+	isHideout = true,
+	monsterVarieties = {
+	},
+}
+
+worldAreas["HideoutBlankFire"] = {
+	name = "Wildfire Clearing Hideout (Act 1)",
+	baseName = "Wildfire Clearing Hideout",
+	tags = {  },
+	act = 1,
+	level = 65,
+	isMap = false,
+	isHideout = true,
+	monsterVarieties = {
+	},
+}
+
+worldAreas["HideoutShip"] = {
+	name = "The Sovereign Hideout (Act 1)",
+	baseName = "The Sovereign Hideout",
+	tags = {  },
+	act = 1,
+	level = 65,
+	isMap = false,
+	isHideout = true,
+	monsterVarieties = {
+	},
+}
+
 worldAreas["MapHideoutFarmlands_Claimable"] = {
 	name = "Farmlands Hideout (Map)",
 	baseName = "Farmlands Hideout",
@@ -1095,18 +1143,6 @@ worldAreas["MapHideoutCanal_Claimable"] = {
 	act = 10,
 	level = 65,
 	isMap = true,
-	isHideout = false,
-	monsterVarieties = {
-	},
-}
-
-worldAreas["KaruiShowcase"] = {
-	name = "Heart of the Tribe (Act 4)",
-	baseName = "Heart of the Tribe",
-	tags = { "area_with_water" },
-	act = 4,
-	level = 30,
-	isMap = false,
 	isHideout = false,
 	monsterVarieties = {
 	},
@@ -1806,6 +1842,7 @@ worldAreas["G2_7"] = {
 	isMap = false,
 	isHideout = false,
 	monsterVarieties = {
+		"Black Strider",
 		"Goliath",
 		"Sandflesh Mage",
 		"Sandflesh Skeleton",
@@ -2009,6 +2046,7 @@ worldAreas["Sanctum_1"] = {
 	isMap = false,
 	isHideout = false,
 	monsterVarieties = {
+		"Black Strider",
 		"Brimstone Crab",
 		"Quake Golem",
 		"Rasp Scavenger",
@@ -2984,6 +3022,7 @@ worldAreas["G4_8b"] = {
 		"Faithful Archer",
 		"Faithful Warrior",
 		"Gargantuan Wasp",
+		"Nymph Wasp",
 		"Righteous Axewielder",
 		"Swarming Wasp",
 		"Twilight Order Oathsworn",
@@ -3005,10 +3044,13 @@ worldAreas["G4_9_"] = {
 	isMap = false,
 	isHideout = false,
 	monsterVarieties = {
+		"Armoured Parasite",
 		"Infested Anglerfish",
 		"Infested Manta",
 		"Infested Octopus",
 		"Infested Turtle",
+		"Kreth Parasite",
+		"Moray Clan",
 	},
 }
 
@@ -3504,6 +3546,7 @@ worldAreas["P3_1"] = {
 	isMap = false,
 	isHideout = false,
 	monsterVarieties = {
+		"Black Strider",
 		"Bramble Burrower",
 		"Bramble Rhoa",
 		"Fungal Artillery",
@@ -3512,6 +3555,7 @@ worldAreas["P3_1"] = {
 		"Fungal Wolf",
 		"Fungal Zombie",
 		"Gargantuan Wasp",
+		"Nymph Wasp",
 		"Sabre Spider",
 		"Swarming Wasp",
 		"Vault Lurker",
@@ -4257,6 +4301,7 @@ worldAreas["MapSpiderWoods"] = {
 	isMap = true,
 	isHideout = false,
 	monsterVarieties = {
+		"Black Strider",
 		"Vault Lurker",
 	},
 	bossVarieties = {
@@ -6315,7 +6360,7 @@ worldAreas["ExpeditionSubArea_Kalguur"] = {
 	isMap = false,
 	isHideout = false,
 	monsterVarieties = {
-		"Black Scythe Arbalist",
+		"Black Scythe Arbalest",
 		"Black Scythe Mercenary",
 		"Druid of the Broken Circle",
 		"Knight of the Sun",
@@ -6369,7 +6414,7 @@ worldAreas["ExpeditionSubArea_Kalguur_Act2"] = {
 	isMap = false,
 	isHideout = false,
 	monsterVarieties = {
-		"Black Scythe Arbalist",
+		"Black Scythe Arbalest",
 		"Black Scythe Mercenary",
 		"Quake Golem",
 		"Skitter Golem",
@@ -6482,9 +6527,10 @@ worldAreas["ExpeditionSubArea_VoranaBoss"] = {
 	isMap = false,
 	isHideout = false,
 	monsterVarieties = {
-		"Black Scythe Arbalist",
+		"Black Scythe Arbalest",
 		"Black Scythe Mercenary",
 		"Gargantuan Wasp",
+		"Nymph Wasp",
 		"Swarming Wasp",
 		"Unearthed Runecaster",
 		"Unearthed Soldier",
@@ -6830,6 +6876,11 @@ worldAreas["RitualLeagueBoss"] = {
 	isMap = true,
 	isHideout = false,
 	monsterVarieties = {
+		"Cultist Archer",
+		"Cultist Brute",
+		"Cultist Daggerdancer",
+		"Cultist Warrior",
+		"Cultist Witch",
 	},
 	bossVarieties = {
 		"The King in the Mists",
@@ -6892,14 +6943,12 @@ worldAreas["Abyss_Depths1"] = {
 		"Abyssal Shambler",
 		"Abyssal Strangler",
 		"Abyssal Walker",
-		"Faridun Plaguebringer",
 		"Flesh Larva",
 		"Gargantuan Larva",
 		"Lightless Abomination",
 		"Lightless Moray",
 		"Lightless Serpent",
 		"Lightless Vengewing",
-		"Plague Harvester",
 	},
 }
 
@@ -6961,14 +7010,12 @@ worldAreas["Abyss_Boss1"] = {
 		"Abyssal Shambler",
 		"Abyssal Strangler",
 		"Abyssal Walker",
-		"Faridun Plaguebringer",
 		"Flesh Larva",
 		"Gargantuan Larva",
 		"Lightless Abomination",
 		"Lightless Moray",
 		"Lightless Serpent",
 		"Lightless Vengewing",
-		"Plague Harvester",
 	},
 	bossVarieties = {
 		"Tasgul, Swallower of Light",
@@ -7014,21 +7061,6 @@ worldAreas["Abyss_Pinnacle"] = {
 	},
 	bossVarieties = {
 		"Vessel of Kulemak",
-	},
-}
-
-worldAreas["KaruiBossShowcase"] = {
-	name = "Karui Boss Showcase (Act 4)",
-	baseName = "Karui Boss Showcase",
-	tags = { "area_with_water" },
-	act = 4,
-	level = 30,
-	isMap = false,
-	isHideout = false,
-	monsterVarieties = {
-	},
-	bossVarieties = {
-		"Tavakai, the Chieftain",
 	},
 }
 
@@ -7163,6 +7195,7 @@ worldAreas["MapMothersoul_Male"] = {
 	isMap = true,
 	isHideout = false,
 	monsterVarieties = {
+		"Black Strider",
 		"Precursor Driller",
 		"Precursor Fabricator",
 		"Precursor Refractor",
@@ -7184,6 +7217,7 @@ worldAreas["MapMothersoul_Female"] = {
 	isMap = true,
 	isHideout = false,
 	monsterVarieties = {
+		"Black Strider",
 		"Precursor Driller",
 		"Precursor Fabricator",
 		"Precursor Refractor",
@@ -7237,6 +7271,7 @@ worldAreas["MapUniqueReactor_01"] = {
 	isMap = true,
 	isHideout = false,
 	monsterVarieties = {
+		"Black Strider",
 		"Precursor Driller",
 		"Precursor Fabricator",
 		"Precursor Refractor",
@@ -7258,6 +7293,7 @@ worldAreas["MapUniqueReactor_02"] = {
 	isMap = true,
 	isHideout = false,
 	monsterVarieties = {
+		"Black Strider",
 		"Precursor Driller",
 		"Precursor Fabricator",
 		"Precursor Refractor",
@@ -7276,6 +7312,7 @@ worldAreas["MapUniqueReactor_03"] = {
 	isMap = true,
 	isHideout = false,
 	monsterVarieties = {
+		"Black Strider",
 		"Precursor Driller",
 		"Precursor Fabricator",
 		"Precursor Refractor",
@@ -7357,3 +7394,4 @@ worldAreas["MapUniqueInitialTower"] = {
 }
 
 return worldAreas
+end

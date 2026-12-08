@@ -12,11 +12,7 @@ local m_floor = math.floor
 local m_huge = math.huge
 local s_format = string.format
 
-local emotionList = {"Ire", "Guilt", "Greed", "Paranoia", "Envy", "Disgust", "Despair", "Fear", "Suffering", "Isolation" }
-
-local function formatUI(text, ...)
-	return FormatUI and FormatUI(text, ...) or s_format(text, ...)
-end
+local emotionList = {"Ire", "Guilt", "Greed", "Paranoia", "Envy", "Disgust", "Despair", "Fear", "Suffering", "Isolation", "Contempt", "Ferocity",  "Melancholy"}
 
 ---@param node table
 ---@return boolean
@@ -25,10 +21,14 @@ local function IsAnointableNode(node)
 end
 
 ---@class NotableDBControl : ListControl
-local NotableDBClass = newClass("NotableDBControl", "ListControl", function(self, anchor, rect, itemsTab, db, dbType)
-	local headerHeight = 68
+---@class NotableDBControl: ListControl
+local NotableDBClass = newClass("NotableDBControl", "ListControl")
+
+---@param itemsTab ItemsTab
+function NotableDBClass:NotableDBControl(anchor, rect, itemsTab, db, dbType)
+	local headerHeight = 96
 	local innerRect = {rect[1], rect[2]+headerHeight, rect[3], rect[4]-headerHeight}
-	self.ListControl(anchor, innerRect, 16, "VERTICAL", false)
+	self:ListControl(anchor, innerRect, 16, "VERTICAL", false)
 	self.itemsTab = itemsTab
 	self.db = db
 	self.dbType = dbType
@@ -40,13 +40,13 @@ local NotableDBClass = newClass("NotableDBControl", "ListControl", function(self
 	self.sortDropList = { }
 	self.sortOrder = { }
 	self.sortMode = "NAME"
-	self.controls.sort = new("DropDownControl", {"TOPLEFT",self,"TOPLEFT"}, {0, -headerHeight, 360, 18}, self.sortDropList, function(index, value)
+	self.controls.sort = new("DropDownControl"):DropDownControl({ "TOPLEFT", self, "TOPLEFT" }, { 0, -headerHeight, 360, 18 }, self.sortDropList, function(index, value)
 		self:SetSortMode(value.sortMode)
 	end)
-	self.controls.search = new("EditControl", {"TOPLEFT",self.controls.sort,"BOTTOMLEFT"}, {0, 2, 258, 18}, "", "Search", "%c", 100, function()
+	self.controls.search = new("EditControl"):EditControl({ "TOPLEFT", self.controls.sort, "BOTTOMLEFT" }, { 0, 2, 258, 18 }, "", "Search", "%c", 100, function()
 		self.listBuildFlag = true
 	end, nil, nil, true)
-	self.controls.searchMode = new("DropDownControl", {"LEFT",self.controls.search,"RIGHT"}, {2, 0, 100, 18}, { "Anywhere", "Names", "Modifiers" }, function(index, value)
+	self.controls.searchMode = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.search, "RIGHT" }, { 2, 0, 100, 18 }, { "Anywhere", "Names", "Modifiers" }, function(index, value)
 		self.listBuildFlag = true
 	end)
 
@@ -62,7 +62,7 @@ local NotableDBClass = newClass("NotableDBControl", "ListControl", function(self
 	end
 	self.emotionImages = getEmotionImages()
 
-	self.controls.emotionLabel = new("LabelControl", {"TOPLEFT", self.controls.search, "BOTTOMLEFT"}, {0, 6, 100, 16}, "Emotions:")
+	self.controls.emotionLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.search, "BOTTOMLEFT" }, { 0, 6, 100, 16 }, "Emotions: ")
 	self.emotionsAvailable = { }
 	local function emoCheckOnChange(name)
 		self.emotionsAvailable[name] = true
@@ -74,21 +74,29 @@ local NotableDBClass = newClass("NotableDBControl", "ListControl", function(self
 	local function emoCheck(name, relTo)
 		local anchor = {"LEFT", relTo, "RIGHT"}
 		local rect = {2, 0, 26, 26}
-		local ctl = new("CheckBoxControl", anchor, rect, "", emoCheckOnChange(name), "Distilled "..name, true)
+		local ctl = new("CheckBoxControl"):CheckBoxControl(anchor, rect, "", emoCheckOnChange(name), "Distilled " .. name, true)
 		if self.emotionImages then ctl:SetCheckImage(self.emotionImages[name]) end
 		return ctl
 	end
 
 	local emotionCheckBoxes = {}
 	for i,emo in ipairs(emotionList) do
-		local emoCtl = emoCheck(emo, emotionCheckBoxes[i-1] or self.controls.emotionLabel)
+		local emoCtl
+		if i == 11 then
+			local ctl = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", emotionCheckBoxes[1], "BOTTOMLEFT" }, { 0, 2, 26, 26 }, "", emoCheckOnChange(emo), "Distilled " .. emo, true)
+			if self.emotionImages then ctl:SetCheckImage(self.emotionImages[emo]) end
+			emoCtl = ctl
+		else
+			emoCtl = emoCheck(emo, emotionCheckBoxes[i-1] or self.controls.emotionLabel)
+		end
 		emotionCheckBoxes[i] = emoCtl
 		self.controls["emotionCheckbox"..emo] = emoCtl
 	end
 
 	self:BuildSortOrder()
 	self.listBuildFlag = true
-end)
+	return self
+end
 
 ---@param node table @The notable node to check
 ---@return boolean @Whether the notable matches the type and search filters.
@@ -109,14 +117,16 @@ function NotableDBClass:DoesNotableMatchFilters(node)
 		local found = false
 		local mode = self.controls.searchMode.selIndex
 		if mode == 1 or mode == 2 then
-			local err, match = PCall(string.matchOrPattern, node.dn:lower(), searchStr)
+			local trDn = TranslatePassive and TranslatePassive(node.dn) or node.dn
+			local err, match = PCall(string.matchOrPattern, (node.dn .. "\n" .. trDn):lower(), searchStr)
 			if not err and match then
 				found = true
 			end
 		end
 		if mode == 1 or mode == 3 then
 			for _, line in ipairs(node.sd) do
-				local err, match = PCall(string.matchOrPattern, line:lower(), searchStr)
+				local trLine = TranslateStat and TranslateStat(line) or line
+				local err, match = PCall(string.matchOrPattern, (line .. "\n" .. trLine):lower(), searchStr)
 				if not err and match then
 					found = true
 					break
@@ -139,7 +149,7 @@ end
 
 function NotableDBClass:BuildSortOrder()
 	wipeTable(self.sortDropList)
-	for id,stat in pairs(data.powerStatList) do
+	for id, stat in ipairs(data.powerStatList) do
 		if not stat.ignoreForItems then
 			t_insert(self.sortDropList, {
 				label="Sort by "..stat.label,
@@ -163,16 +173,8 @@ function NotableDBClass:BuildSortOrder()
 end
 
 function NotableDBClass:CalculatePowerStat(selection, original, modified)
-	if modified.Minion then
-		original = original.Minion
-		modified = modified.Minion
-	end
-	local originalValue = original[selection.stat] or 0
-	local modifiedValue = modified[selection.stat] or 0
-	if selection.transform then
-		originalValue = selection.transform(originalValue)
-		modifiedValue = selection.transform(modifiedValue)
-	end
+	local originalValue = data.powerStatList.GetFromOutput(original, selection)
+	local modifiedValue = data.powerStatList.GetFromOutput(modified, selection)
 	return originalValue - modifiedValue
 end
 
@@ -205,7 +207,7 @@ function NotableDBClass:ListBuilder()
 			end
 			local now = GetTime()
 			if now - start > 50 then
-				self.defaultText = formatUI("^7Sorting... (%d%%)", m_floor(nodeIndex/#list*100))
+				self.defaultText = "^7Sorting... ("..m_floor(nodeIndex/#list*100).."%)"
 				coroutine.yield()
 				start = now
 			end
@@ -274,17 +276,18 @@ end
 ---@return string
 function NotableDBClass:GetRowValue(column, index, node)
 	if column == 1 then
+		local dn = TranslatePassive and TranslatePassive(node.dn) or node.dn
 		if self.sortDetail and self.sortDetail.stat then
 			if self.sortMaxPower and self.sortMaxPower > 0 and node.measuredPower and node.measuredPower > 0 then
 				local scaledPower = node.measuredPower / self.sortMaxPower
 				local powerRed = scaledPower * (0xFF - 0x80) + 0x80
 				local powerColor = s_format("^x%X8080", powerRed)
-				return powerColor..node.dn
+				return powerColor..dn
 			else
-				return "^x808080"..node.dn
+				return "^x808080"..dn
 			end
 		else
-			return colorCodes.ENCHANTED..node.dn
+			return colorCodes.ENCHANTED..dn
 		end
 	end
 end
@@ -306,12 +309,13 @@ function NotableDBClass:AddValueTooltip(tooltip, index, node)
 		if node.sd[1] then
 			tooltip:AddLine(16, "")
 			for i, line in ipairs(node.sd) do
+				local trLine = TranslateStat and TranslateStat(line) or line
 				if line ~= " " and (node.mods[i].extra or not node.mods[i].list) then
-					local line = colorCodes.UNSUPPORTED..line
-					line = main.notSupportedModTooltips and (line .. main.notSupportedTooltipText) or line
-					tooltip:AddLine(16, line)
+					local out = colorCodes.UNSUPPORTED..trLine
+					out = main.notSupportedModTooltips and (out .. (TranslateUI and TranslateUI(main.notSupportedTooltipText) or main.notSupportedTooltipText)) or out
+					tooltip:AddLine(16, out)
 				else
-					tooltip:AddLine(16, colorCodes.MAGIC..line)
+					tooltip:AddLine(16, colorCodes.MAGIC..trLine)
 				end
 			end
 		end
@@ -320,7 +324,7 @@ function NotableDBClass:AddValueTooltip(tooltip, index, node)
 		if node.reminderText then
 			tooltip:AddSeparator(14)
 			for _, line in ipairs(node.reminderText) do
-				tooltip:AddLine(14, "^xA0A080"..line)
+				tooltip:AddLine(14, "^xA0A080"..(TranslateStat and TranslateStat(line) or line))
 			end
 		end
 

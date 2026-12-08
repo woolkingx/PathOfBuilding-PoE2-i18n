@@ -9,16 +9,24 @@ local s_format = string.format
 
 local M = {}
 
+local function translateUI(text)
+	return TranslateUI and TranslateUI(text) or text
+end
+
 local function formatUI(text, ...)
 	return FormatUI and FormatUI(text, ...) or s_format(text, ...)
 end
 
-local function trItem(text)
-	return TranslateItem and TranslateItem(text) or text
-end
-
 local function trItemName(item)
 	return TranslateItemDisplayName and TranslateItemDisplayName(item) or item.name
+end
+
+local function trPassive(text)
+	return TranslatePassive and TranslatePassive(text) or text
+end
+
+local function trSkill(text)
+	return TranslateSkill and TranslateSkill(text) or text
 end
 
 -- Format a modifier value with its type for display
@@ -52,6 +60,8 @@ function M.FormatCalcModName(modName)
 end
 
 -- Resolve a modifier's source to a human-readable name
+---@param mod Mod
+---@param build Build
 function M.ResolveSourceName(mod, build)
 	if not mod.source then return "" end
 	local sourceType = mod.source:match("[^:]+") or ""
@@ -112,7 +122,13 @@ function M.TabulateMods(sectionData, actor)
 
 	local rowList
 	if type(sectionData.modName) == "table" then
-		rowList = modStore:Tabulate(sectionData.modType, cfg, unpack(sectionData.modName))
+		rowList = { }
+		for index = 1, #sectionData.modName, 8 do
+			local rows = modStore:Tabulate(sectionData.modType, cfg, unpack(sectionData.modName, index, math.min(index + 7, #sectionData.modName)))
+			for _, row in ipairs(rows) do
+				t_insert(rowList, row)
+			end
+		end
 	else
 		rowList = modStore:Tabulate(sectionData.modType, cfg, sectionData.modName)
 	end
@@ -150,6 +166,8 @@ function M.FormatModRow(row, sectionData, build)
 end
 
 -- Get breakdown text lines for a build's actor
+---@param sectionData any
+---@param build Build
 function M.GetBreakdownLines(sectionData, build)
 	if not sectionData.breakdown then return nil end
 	local calcsActor = build.calcsTab and build.calcsTab.calcsEnv and build.calcsTab.calcsEnv.player
@@ -176,6 +194,8 @@ end
 
 -- Draw the calcs hover tooltip showing breakdown for both builds with common/unique grouping
 -- tooltip, primaryBuild, primaryLabel passed as args instead of self
+---@param tooltip Tooltip
+---@param primaryBuild Build
 function M.DrawCalcsTooltip(tooltip, primaryBuild, primaryLabel, colData, rowLabel, rowX, rowY, rowW, rowH, vp, compareEntry)
 	if tooltip:CheckForUpdate(colData, rowLabel) then
 		-- Get calcsEnv actors (these have breakdown data populated)
@@ -330,6 +350,8 @@ function M.DrawCalcsTooltip(tooltip, primaryBuild, primaryLabel, colData, rowLab
 end
 
 -- Resolve a modifier's source name for breakdown panel display
+---@param mod Mod
+---@param build Build
 local function resolveModSource(mod, build)
 	local sourceType = mod.source and mod.source:match("[^:]+") or "?"
 	local sourceName = ""
@@ -347,13 +369,13 @@ local function resolveModSource(mod, build)
 				or (build.spec and build.spec.tree and build.spec.tree.nodes[nodeIdNum])
 				or (build.latestTree and build.latestTree.nodes[nodeIdNum])
 			if node then
-				sourceName = node.dn or node.name or ""
+				sourceName = trPassive(node.dn or node.name or "")
 			end
 		end
 	elseif sourceType == "Skill" then
 		local skillId = mod.source:match("Skill:(.+)")
 		if skillId and build.data and build.data.skills[skillId] then
-			sourceName = build.data.skills[skillId].name
+			sourceName = trSkill(build.data.skills[skillId].name)
 		end
 	elseif sourceType == "Pantheon" then
 		sourceName = mod.source:match("Pantheon:(.+)") or ""
@@ -364,6 +386,7 @@ local function resolveModSource(mod, build)
 end
 
 -- Draw a breakdown panel for a single build's SkillBuffs or SkillDebuffs,
+---@param build Build
 function M.DrawSkillBreakdownPanel(build, breakdownKey, label, cellX, cellY, cellW, cellH, vp)
 	local player = build.calcsTab and build.calcsTab.calcsEnv
 		and build.calcsTab.calcsEnv.player
@@ -407,7 +430,8 @@ function M.DrawSkillBreakdownPanel(build, breakdownKey, label, cellX, cellY, cel
 
 	-- Measure column widths
 	for _, col in ipairs(colDefs) do
-		col.width = DrawStringWidth(16, "VAR", col.label) + 6
+		col.displayLabel = translateUI(col.label)
+		col.width = DrawStringWidth(16, "VAR", col.displayLabel) + 6
 		for _, row in ipairs(rows) do
 			if row[col.key] then
 				col.width = math.max(col.width, DrawStringWidth(12, "VAR", row[col.key]) + 6)
@@ -455,7 +479,7 @@ function M.DrawSkillBreakdownPanel(build, breakdownKey, label, cellX, cellY, cel
 			DrawImage(nil, colX - 2, panelY + 2, 1, panelH - 4)
 		end
 		SetDrawColor(1, 1, 1)
-		DrawString(colX, panelY + 2, "LEFT", 16, "VAR", col.label)
+		DrawString(colX, panelY + 2, "LEFT", 16, "VAR", col.displayLabel or col.label)
 		colX = colX + col.width
 	end
 

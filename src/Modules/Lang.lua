@@ -349,6 +349,39 @@ function TranslateSkillDisplay(text)
 	return lang:SkillDisplay(text)
 end
 
+function lang:SocketGroupLabel(socketGroup)
+	if type(socketGroup) ~= "table" then
+		return "?"
+	end
+	if socketGroup.label and socketGroup.label:match("%S") then
+		return socketGroup.label
+	end
+	local displayLabel = socketGroup.displayLabel
+	if not displayLabel or displayLabel == "" then
+		return "?"
+	end
+	if displayLabel == "<No active skills>" then
+		return self:Ui(displayLabel)
+	end
+	local exact = self:Skill(displayLabel)
+	if exact and exact ~= displayLabel then
+		return exact
+	end
+	local out = { }
+	for part in displayLabel:gmatch("[^,]+") do
+		local trimmed = part:match("^%s*(.-)%s*$")
+		t_insert(out, self:Skill(trimmed))
+	end
+	if #out == 0 then
+		return displayLabel
+	end
+	return t_concat(out, ", ")
+end
+
+function FormatSocketGroupDisplayLabel(socketGroup)
+	return lang:SocketGroupLabel(socketGroup)
+end
+
 function TranslateStat(text)
 	return lang:Stat(text)
 end

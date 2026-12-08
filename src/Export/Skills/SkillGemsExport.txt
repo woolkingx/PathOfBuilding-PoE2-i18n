@@ -306,15 +306,6 @@
 #mods
 #skillEnd
 
-#skill UniqueHeraldOfAshPlayer
-#set UniqueHeraldOfAshPlayer
-#flags
-#mods
-#set UniqueHeraldOfAshOnKillPlayer
-#flags
-#mods
-#skillEnd
-
 #skill HeraldOfBloodPlayer
 #set HeraldOfBloodPlayer
 #flags
@@ -2323,15 +2314,6 @@
 #mods
 #skillEnd
 
-#skill UniqueHeraldOfThunderPlayer
-#set UniqueHeraldOfThunderPlayer
-#flags
-#mods
-#set UniqueHeraldOfThunderOnKillPlayer
-#flags
-#mods
-#skillEnd
-
 #skill IceShotPlayer
 #set IceShotPlayer
 #flags
@@ -3542,6 +3524,12 @@
 
 
 						--------- Active Intelligence ---------
+#skill AbyssalPactPlayer
+#set AbyssalPactPlayer
+#flags
+#mods
+#skillEnd
+
 #skill ArcPlayer
 #set ArcPlayer
 #flags
@@ -4093,15 +4081,6 @@
 #mods
 #skillEnd
 
-#skill UniqueHeraldOfIcePlayer
-#set UniqueHeraldOfIcePlayer
-#flags
-#mods
-#set UniqueHeraldOfIceOnKillPlayer
-#flags
-#mods
-#skillEnd
-
 #skill HexblastPlayer
 #set HexblastPlayer
 #flags
@@ -4634,6 +4613,12 @@
 #mods
 #skillEnd
 
+#skill AbyssalLivingBomb
+#set AbyssalLivingBomb
+#flags
+#mods
+#skillEnd
+
 #skill VaultingImpactPlayer
 #set VaultingImpactPlayer
 #flags
@@ -4761,17 +4746,6 @@
 
 #skill SupportAtzirisAllurePlayer
 #set SupportAtzirisAllurePlayer
-#mods
-#skillEnd
-
-#skill SupportAtzirisCallPlayer
-#set SupportAtzirisCallPlayer
-#mods
-#skillEnd
-
-#skill TriggeredAtzirisCallPlayer
-#set TriggeredAtzirisCallPlayer
-#flags
 #mods
 #skillEnd
 
@@ -6362,6 +6336,33 @@
 #mods
 #skillEnd
 
+#skill UniqueHeraldOfAshPlayer
+#set UniqueHeraldOfAshPlayer
+#flags
+#mods
+#set UniqueHeraldOfAshOnKillPlayer
+#flags
+#mods
+#skillEnd
+
+#skill UniqueHeraldOfIcePlayer
+#set UniqueHeraldOfIcePlayer
+#flags
+#mods
+#set UniqueHeraldOfIceOnKillPlayer
+#flags
+#mods
+#skillEnd
+
+#skill UniqueHeraldOfThunderPlayer
+#set UniqueHeraldOfThunderPlayer
+#flags
+#mods
+#set UniqueHeraldOfThunderOnKillPlayer
+#flags
+#mods
+#skillEnd
+
 #skill HollowFocusPlayer
 #set HollowFocusPlayer
 #flags
@@ -6487,6 +6488,23 @@
 #mods
 #skillEnd
 
+#skill MetaMirageDeadeyePlayer
+#set MetaMirageDeadeyePlayer
+#flags
+#mods
+#skillEnd
+
+#skill SupportMirageDeadeyePlayer
+#set SupportMirageDeadeyePlayer
+#mods
+#skillEnd
+
+#skill MirageDeadeyeSpawnPlayer
+#set MirageDeadeyeSpawnPlayer
+#flags
+#mods
+#skillEnd
+
 #skill SummonMistRavenPlayer
 #set SummonMistRavenPlayer
 #flags
@@ -6573,6 +6591,12 @@
 
 #skill MeleeQuarterstaffPlayer
 #set MeleeQuarterstaffPlayer
+#flags
+#mods
+#skillEnd
+
+#skill QueensProcessionReservationPlayer
+#set QueensProcessionReservationPlayer
 #flags
 #mods
 #skillEnd
@@ -7233,23 +7257,6 @@
 
 #skill HazardousHoldoutPlayer
 #set HazardousHoldoutPlayer
-#flags
-#mods
-#skillEnd
-
-#skill MetaMirageDeadeyePlayer
-#set MetaMirageDeadeyePlayer
-#flags
-#mods
-#skillEnd
-
-#skill SupportMirageDeadeyePlayer
-#set SupportMirageDeadeyePlayer
-#mods
-#skillEnd
-
-#skill MirageDeadeyeSpawnPlayer
-#set MirageDeadeyeSpawnPlayer
 #flags
 #mods
 #skillEnd

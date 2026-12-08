@@ -15,50 +15,61 @@ local gemTooltip = LoadModule("Classes/GemTooltip")
 
 local toolTipText = "Prefix tag searches with a colon and exclude tags with a dash. e.g. :fire:lightning:-cold:area"
 
-local function tr(text)
-	return TranslateUI and TranslateUI(text) or text
-end
-
-local function trSkill(text)
-	if type(text) ~= "string" then
-		return text
+local function displaySkillName(text)
+	if text and TranslateSkillDisplay then
+		return TranslateSkillDisplay(text)
 	end
-	return TranslateSkill and TranslateSkill(text) or text
-end
-
-local function skillSearchAliases(text)
-	return GetLocalizedSearchAliases and GetLocalizedSearchAliases("skills", text) or { text }
+	return text and (TranslateSkill and TranslateSkill(text) or text) or ""
 end
 
 local function escapeSearchPattern(text)
-	return text:lower():gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+	return (text or ""):gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+end
+
+local function skillAliases(text)
+	if text and GetLocalizedSearchAliases then
+		return GetLocalizedSearchAliases("skills", text)
+	end
+	return { text }
 end
 
 local function skillNameMatches(gemData, pattern)
-	for _, name in ipairs(skillSearchAliases(gemData.name)) do
-		if (" " .. name:lower()):match(pattern) then
-			return true
-		end
-	end
-	return false
-end
-
-local function skillNameEquals(gemData, text)
-	if type(text) ~= "string" or text == "" then
+	if not gemData or not gemData.name then
 		return false
 	end
-	local needle = text:lower()
-	for _, name in ipairs(skillSearchAliases(gemData.name)) do
-		if needle == name:lower() then
+	for _, alias in ipairs(skillAliases(gemData.name)) do
+		if (" " .. alias:lower()):match(pattern) then
 			return true
 		end
 	end
 	return false
 end
 
-local GemSelectClass = newClass("GemSelectControl", "EditControl", function(self, anchor, rect, skillsTab, index, changeFunc, forceTooltip)
-	self.EditControl(anchor, rect, nil, nil, "%c")
-	self.controls.scrollBar = new("ScrollBarControl", { "TOPRIGHT", self, "TOPRIGHT" }, {-1, 0, 18, 0}, (self.height - 4) * 4)
+local function bufMatchesSkill(buf, gemData)
+	if not buf or buf == "" or not gemData or not gemData.name then
+		return false
+	end
+	local lowerBuf = buf:lower()
+	for _, alias in ipairs(skillAliases(gemData.name)) do
+		if alias:lower() == lowerBuf then
+			return true
+		end
+	end
+	return false
+end
+
+---@class GemSelectControl: EditControl
+local GemSelectClass = newClass("GemSelectControl", "EditControl")
+
+---@param anchor Anchor?
+---@param rect Rect?
+---@param skillsTab SkillsTab
+---@param index integer
+---@param changeFunc fun(...)
+---@param forceTooltip boolean
+function GemSelectClass:GemSelectControl(anchor, rect, skillsTab, index, changeFunc, forceTooltip)
+	self:EditControl(anchor, rect, nil, nil, "%c")
+	self.controls.scrollBar = new("ScrollBarControl"):ScrollBarControl({ "TOPRIGHT", self, "TOPRIGHT" }, { -1, 0, 18, 0 }, (self.height - 4) * 4)
 	self.controls.scrollBar.y = function()
 		local width, height = self:GetSize()
 		return height + 1
@@ -77,6 +88,7 @@ local GemSelectClass = newClass("GemSelectControl", "EditControl", function(self
 	self.forceTooltip = forceTooltip
 	self.list = { }
 	self.mode = ""
+	self.dpsBuildFlag = false
 	self.changeFunc = function()
 		if not self.dropped then
 			self.dropped = true
@@ -86,9 +98,33 @@ local GemSelectClass = newClass("GemSelectControl", "EditControl", function(self
 		self:BuildList(self.buf)
 		self:UpdateGem()
 	end
-end)
+	return self
+end
 
-function GemSelectClass:CalcOutputWithThisGem(calcFunc, gemData, useFullDPS)
+function GemSelectClass:SetDisplayGem(gemInstance)
+	if not gemInstance then
+		self.gemId = nil
+		self.gemName = ""
+		if not self.hasFocus then
+			self:SetText("")
+		end
+		return
+	end
+	local canonicalName = (gemInstance.gemData and gemInstance.gemData.name)
+		or (gemInstance.grantedEffect and gemInstance.grantedEffect.name)
+		or gemInstance.nameSpec
+		or ""
+	if gemInstance.nameSpec and (gemInstance.nameSpec:match("^Spectre:") or gemInstance.nameSpec:match("^Companion:")) then
+		canonicalName = gemInstance.nameSpec
+	end
+	self.gemId = gemInstance.gemId
+	self.gemName = canonicalName
+	if not self.hasFocus then
+		self:SetText(canonicalName ~= "" and displaySkillName(canonicalName) or "")
+	end
+end
+
+function GemSelectClass:CalcOutputWithThisGem(calcFunc, gemData, useFullDPS, fastCalcOptions)
 	local gemList = self.skillsTab.displayGroup.gemList
 	local displayGemList = self.skillsTab.displayGroup.displayGemList
 	local oldGem
@@ -116,7 +152,7 @@ function GemSelectClass:CalcOutputWithThisGem(calcFunc, gemData, useFullDPS)
 	gemInstance.gemData = gemData
 	gemInstance.displayEffect = nil
 	-- Calculate the impact of using this gem
-	local output = calcFunc(nil, useFullDPS)
+	local output = calcFunc(nil, useFullDPS, fastCalcOptions)
 	-- Put the original gem back into the list
 	if oldGem then
 		gemInstance.gemData = oldGem.gemData
@@ -140,7 +176,7 @@ function GemSelectClass:PopulateGemList()
 	local characterLevel = self.skillsTab.build and self.skillsTab.build.characterLevel or 1
 
 	for gemId, gemData in pairs(self.skillsTab.build.data.gems) do
-		if (self.sortGemsBy and gemData.tags[self.sortGemsBy] == true or not self.sortGemsBy) then
+		if not gemData.grantedEffect.fromItem and not gemData.grantedEffect.fromTree and (self.sortGemsBy and gemData.tags[self.sortGemsBy] == true or not self.sortGemsBy) then
 			local levelRequirement = (gemData.grantedEffect.levels and gemData.grantedEffect.levels[1] and gemData.grantedEffect.levels[1].levelRequirement) or 1
 			if characterLevel >= levelRequirement or not matchLevel then
 				if self.skillsTab.showLegacyGems or not (self.skillsTab.showLegacyGems and gemData.grantedEffect.legacy) then
@@ -180,18 +216,21 @@ function GemSelectClass:BuildList(buf)
 		t_remove(tagsList, 1)
 
 		-- Search for gem name using increasingly broad search patterns
-		local escapedSearchTerm = escapeSearchPattern(searchTerm)
+		local rawLower = searchTerm:lower()
+		local lowerSearch = escapeSearchPattern(searchTerm):lower()
 		local patternList = {
-			"^ " .. escapedSearchTerm.."$", -- Exact match
-			"^" .. searchTerm:lower():gsub("%a", " %0%%l+") .. "$", -- Simple abbreviation ("CtF" -> "Cold to Fire")
-			"^ " .. escapedSearchTerm, -- Starts with
-			escapedSearchTerm, -- Contains
+			"^ " .. lowerSearch .. "$", -- Exact match
 		}
+		if not rawLower:find("[\128-\255]") and rawLower == lowerSearch then
+			t_insert(patternList, "^" .. rawLower:gsub("[a-z]", " %0%%l+") .. "$") -- Simple abbreviation ("CtF" -> "Cold to Fire")
+		end
+		t_insert(patternList, "^ " .. lowerSearch) -- Starts with
+		t_insert(patternList, lowerSearch) -- Contains
 		for i, pattern in ipairs(patternList) do
 			local matchList = { }
 			for gemId, gemData in pairs(self.gems) do
 				if self:FilterSupport(gemId, gemData) and not added[gemId] and skillNameMatches(gemData, pattern) then
-					addThisGem = true
+					local addThisGem = true
 					if #tagsList > 0 then
 						for _, tag in ipairs(tagsList) do
 							local tagName = tag:gsub("%s+", ""):lower()
@@ -266,7 +305,7 @@ function GemSelectClass:BuildList(buf)
 end
 
 function GemSelectClass:UpdateSortCache()
-	--local start = GetTime()
+	local start = GetTime()
 	local sortCache = self.sortCache
 	local sameSortBy = self.sortGemsBy == self.lastSortGemsBy
 	-- Don't update the cache if no settings have changed that would impact the ordering
@@ -300,7 +339,8 @@ function GemSelectClass:UpdateSortCache()
 		canSupport = { },
 		dps = { },
 		dpsColor = { },
-		sortType = self.skillsTab.sortGemsByDPSField
+		sortType = self.skillsTab.sortGemsByDPSField,
+		startTime = start,
 	}
 	self.sortCache = sortCache
 
@@ -351,41 +391,49 @@ function GemSelectClass:UpdateSortCache()
 
 	local dpsField = self.skillsTab.sortGemsByDPSField
 	local useFullDPS = dpsField == "FullDPS"
+	-- Between iterations of the sort loop only the gem in this slot changes, so tree
+	-- allocations and item/gem requirements can be carried over between calcs; EHP
+	-- estimation is only needed when sorting by it
+	local fastCalcOptions = { nodeAlloc = true, requirementsItems = true, requirementsGems = true, skipEHP = dpsField ~= "TotalEHP", fullDPSOnly = useFullDPS }
 	local calcFunc, calcBase = self.skillsTab.build.calcsTab:GetMiscCalculator(self.build)
 	-- Check for nil because some fields may not be populated, default to 0
 	local baseDPS = (dpsField == "FullDPS" and calcBase[dpsField] ~= nil and calcBase[dpsField]) or (calcBase.Minion and calcBase.Minion.CombinedDPS) or (calcBase[dpsField] ~= nil and calcBase[dpsField]) or 0
 
+	sortCache.calcFunc = calcFunc
+	sortCache.useFullDPS = useFullDPS
+	sortCache.fastCalcOptions = fastCalcOptions
+	sortCache.baseDPS = baseDPS
+	sortCache.dpsField = dpsField
+	sortCache.pendingGems = { }
+
 	for gemId, gemData in pairs(self.gems) do
 		sortCache.dps[gemId] = baseDPS
-		-- Ignore gems that don't support the active skill
+		-- Gems that support the active skill or have global effects need DPS calc
 		if sortCache.canSupport[gemId] or (gemData.grantedEffect.hasGlobalEffect and not gemData.grantedEffect.support) then
-			local output = self:CalcOutputWithThisGem(calcFunc, gemData, useFullDPS, fastCalcOptions, calcBase)
-			-- Check for nil because some fields may not be populated, default to 0
-			sortCache.dps[gemId] = (dpsField == "FullDPS" and output[dpsField] ~= nil and output[dpsField]) or (output.Minion and output.Minion.CombinedDPS) or (output[dpsField] ~= nil and output[dpsField]) or 0
+			t_insert(sortCache.pendingGems, gemId)
 		end
-		-- Color based on the DPS
-		if sortCache.dps[gemId] > baseDPS then
-			sortCache.dpsColor[gemId] = "^x228866"
-		elseif sortCache.dps[gemId] < baseDPS then
-			sortCache.dpsColor[gemId] = "^xFF4422"
-		else
-			sortCache.dpsColor[gemId] = "^xFFFF66"
-		end
+		-- Neutral color until DPS is computed
+		sortCache.dpsColor[gemId] = ""
 	end
 
-	--ConPrintf("Gem Selector time: %d ms", GetTime() - start)
+	self.dpsBuildFlag = true
 end
 
 function GemSelectClass:SortGemList(gemList)
 	local sortCache = self.sortCache
+	local gems = self.gems
+	-- cache names to avoid repeated table lookups in comparator
+	local names = {}
+	for _, gemId in ipairs(gemList) do
+		local gem = gems[gemId]
+		names[gemId] = gem and displaySkillName(gem.name) or gemId
+	end
 	t_sort(gemList, function(a, b)
 		if sortCache.canSupport[a] == sortCache.canSupport[b] then
 			if self.skillsTab.sortGemsByDPS and sortCache.dps[a] ~= sortCache.dps[b] then
 				return sortCache.dps[a] > sortCache.dps[b]
 			else
-				local nameA = (self.gems[a] and self.gems[a].name) or a
-				local nameB = (self.gems[b] and self.gems[b].name) or b
-				return nameA < nameB
+				return names[a] < names[b]
 			end
 		else
 			return sortCache.canSupport[a]
@@ -393,22 +441,91 @@ function GemSelectClass:SortGemList(gemList)
 	end)
 end
 
+function GemSelectClass:SyncSelection()
+	self.selIndex = 0
+	for index, gemId in ipairs(self.list) do
+		if self.gems[gemId] and bufMatchesSkill(self.buf, self.gems[gemId]) then
+			self.selIndex = index
+			self:ScrollSelIntoView()
+			break
+		end
+	end
+end
+
+function GemSelectClass:SortCurrentList()
+	if #self.searchStr == 0 then
+		self:SortGemList(self.list)
+		self:SyncSelection()
+	end
+end
+
+function GemSelectClass:DPSBuilder()
+	local sortCache = self.sortCache
+	if not sortCache or not sortCache.pendingGems then return end
+
+	local pending = sortCache.pendingGems
+	local calcFunc = sortCache.calcFunc
+	local useFullDPS = sortCache.useFullDPS
+	local fastCalcOptions = sortCache.fastCalcOptions
+	local baseDPS = sortCache.baseDPS
+	local dpsField = sortCache.dpsField
+	local start = GetTime()
+
+	for index, gemId in ipairs(pending) do
+		local gemData = self.gems[gemId]
+		if gemData then
+			local output = self:CalcOutputWithThisGem(calcFunc, gemData, useFullDPS, fastCalcOptions)
+			sortCache.dps[gemId] = (dpsField == "FullDPS" and output[dpsField] ~= nil and output[dpsField]) or (output.Minion and output.Minion.CombinedDPS) or (output[dpsField] ~= nil and output[dpsField]) or 0
+			if sortCache.dps[gemId] > baseDPS then
+				sortCache.dpsColor[gemId] = "^x228866"
+			elseif sortCache.dps[gemId] < baseDPS then
+				sortCache.dpsColor[gemId] = "^xFF4422"
+			else
+				sortCache.dpsColor[gemId] = "^xFFFF66"
+			end
+		end
+		local now = GetTime()
+		if now - start > 50 then
+			self:SortCurrentList()
+			if self.dpsBuilderCallback then
+				self.dpsBuilderCallback(m_floor(index/#pending*100))
+			end
+			coroutine.yield()
+			start = now
+		end
+	end
+
+	self:SortCurrentList()
+	--ConPrintf("Gem Selector time: %d ms", GetTime() - sortCache.startTime)
+	sortCache.pendingGems = nil
+end
+
 function GemSelectClass:UpdateGem(setText, addUndo, focusLost)
 	local gemId = self.list[m_max(self.selIndex, 1)]
 	-- don't process unless the buffer equals an actual gem, whether typed, clicked, or navigated with arrows
 	-- we don't nil the gemId here if it doesn't match because the imbuedGemSelect and slotGemSelect have different paths
-	local bufMatchesGem = (self.gems[gemId] and skillNameEquals(self.gems[gemId], self.buf))
+	local bufMatchesGem = (self.gems[gemId] and bufMatchesSkill(self.buf, self.gems[gemId]))
+	if not bufMatchesGem and self.gemName and (self.gemName:match("^Spectre:") or self.gemName:match("^Companion:")) then
+		if self.buf:lower() == displaySkillName(self.gemName):lower() or self.buf:lower() == self.gemName:lower() then
+			bufMatchesGem = true
+		end
+	end
 
 	if self.buf:match("%S") and self.gems[gemId] then
 		self.gemId = gemId
-	else
+	elseif not (bufMatchesGem and self.initialGemId) then
 		self.gemId = nil
 	end
-	self.gemName = bufMatchesGem and (self.gemId and self.gems[self.gemId].name) or ""
-	if setText then
-		self:SetText(self.gemName ~= "" and trSkill(self.gemName) or "")
+	if bufMatchesGem and self.initialGemName and (self.initialGemName:match("^Spectre:") or self.initialGemName:match("^Companion:")) then
+		self.gemName = self.initialGemName
+		self.gemId = self.initialGemId or self.gemId
+	else
+		self.gemName = bufMatchesGem and (self.gemId and self.gems[self.gemId].name) or ""
 	end
-	self.gemChangeFunc(self.gemId and self.gemId:gsub("%w+:", ""), addUndo and self.gemName ~= self.initialBuf, focusLost, bufMatchesGem)
+	if setText then
+		self:SetText(self.gemName ~= "" and displaySkillName(self.gemName) or "")
+	end
+	self.gemChangeFunc(self.gemId and self.gemId:gsub("%w+:", ""), addUndo and self.gemName ~= (self.initialGemName or ""), focusLost, bufMatchesGem)
 end
 
 function GemSelectClass:ScrollSelIntoView()
@@ -442,11 +559,44 @@ function GemSelectClass:IsMouseOver()
 	return mOver, mOverComp
 end
 
+function GemSelectClass:IsHoverSelectionReady()
+	if not self.hoverSel then
+		self.lastHoverSel = nil
+		self.hoverFrameCount = 0
+		return false
+	end
+	if self.hoverSel == self.lastHoverSel then
+		self.hoverFrameCount = (self.hoverFrameCount or 0) + 1
+	else
+		self.lastHoverSel = self.hoverSel
+		self.hoverFrameCount = 0
+	end
+	return self.hoverFrameCount >= 2
+end
+
 function GemSelectClass:Draw(viewPort, noTooltip)
+	local enabled = self:IsEnabled()
+	self.sortPercentage = self.sortPercentage or ""
+	if enabled and self.dpsBuildFlag then
+		self.dpsBuildFlag = false
+		self.dpsBuilder = coroutine.create(self.DPSBuilder)
+		self.dpsBuilderCallback = function(percentage)
+			self.sortPercentage = ("%d%%"):format(percentage)
+		end
+	end
+	if enabled and self.dpsBuilder then
+		local res, errMsg = coroutine.resume(self.dpsBuilder, self)
+		if launch.devMode and not res then
+			error(errMsg)
+		end
+		if coroutine.status(self.dpsBuilder) == "dead" then
+			self.dpsBuilder = nil
+		end
+	end
+
 	self.EditControl:Draw(viewPort, noTooltip and not self.forceTooltip)
 	local x, y = self:GetPos()
 	local width, height = self:GetSize()
-	local enabled = self:IsEnabled()
 	local mOver, mOverComp = self:IsMouseOver()
 	local dropHeight = (height - 4) * m_min(#self.list, 15)
 	local scrollBar = self.controls.scrollBar
@@ -461,6 +611,10 @@ function GemSelectClass:Draw(viewPort, noTooltip)
 	end
 	if self.dropped then
 		SetDrawLayer(nil, 5)
+		if self.dpsBuilder then
+			SetDrawColor(0.75, 0.75, 0.75)
+			DrawString(x + width - 4, y, "RIGHT_X", height - 2, "VAR", FormatUI and FormatUI("Sorting %s", self.sortPercentage) or ("Sorting " .. self.sortPercentage))
+		end
 		local cursorX, cursorY = GetCursorPos()
 		self.hoverSel = mOverComp == "DROP" and math.floor((cursorY - y - height + scrollBar.offset) / (height - 4)) + 1
 		if self.hoverSel and not self.gems[self.list[self.hoverSel]] then
@@ -487,13 +641,13 @@ function GemSelectClass:Draw(viewPort, noTooltip)
 					SetDrawColor(colorCodes.INTELLIGENCE)
 				end
 			end
-			local gemText = gemData and trSkill(gemData.name) or "<No matches>"
+			local gemText = gemData and displaySkillName(gemData.name) or (TranslateUI and TranslateUI("<No matches>") or "<No matches>")
 			DrawString(0, y, "LEFT", height - 4, "VAR", gemText)
 			if gemData then
-				if gemData.grantedEffect.support and self.sortCache.canSupport[gemId] then
+				if gemData.grantedEffect.support and self.sortCache.canSupport[gemId] and self.sortCache.dpsColor[gemId] ~= "" then
 					SetDrawColor(self.sortCache.dpsColor[gemId])
 					main:DrawCheckMark(width - 4 - height / 2 - (scrollBar.enabled and 18 or 0), y + (height - 4) / 2, (height - 4) * 0.8)
-				elseif gemData.grantedEffect.hasGlobalEffect then
+				elseif gemData.grantedEffect.hasGlobalEffect and self.sortCache.dpsColor[gemId] ~= "" then
 					SetDrawColor(self.sortCache.dpsColor[gemId])
 					DrawString(width - 4 - height / 2 - (scrollBar.enabled and 18 or 0), y - 2, "CENTER_X", height, "VAR", "+")
 				end
@@ -501,35 +655,43 @@ function GemSelectClass:Draw(viewPort, noTooltip)
 		end
 		SetViewport()
 		self:DrawControls(viewPort, (noTooltip and not self.forceTooltip) and self)
-		if self.hoverSel then
+		if self:IsHoverSelectionReady() then
 			local calcFunc, calcBase = self.skillsTab.build.calcsTab:GetMiscCalculator(self.build)
 			if calcFunc then
-				self.tooltip:Clear()
+				self.tooltip.maxWidth = 500
 				local gemData = self.gems[self.list[self.hoverSel]]
-				local output = self:CalcOutputWithThisGem(calcFunc, gemData, self.skillsTab.sortGemsByDPSField == "FullDPS", nil, calcBase)
-				local gemInstance = {
-						level = self.skillsTab:ProcessGemLevel(gemData),
-						quality = self.skillsTab.defaultGemQuality or 0,
-						count = 1,
-						enabled = true,
-						enableGlobal1 = true,
-						enableGlobal2 = true,
-						gemId = gemData.id,
-						nameSpec = gemData.name,
-						skillId = gemData.grantedEffectId,
-						displayEffect = nil,
-						gemData = gemData,
-						corruptLevel = self.skillsTab.defaultCorruptionLevel,
-						corrupted = self.skillsTab.defaultCorruptionState == true,
-					}
-				self:AddGemTooltip(gemInstance)
-				self.tooltip:AddSeparator(10)
-				self.skillsTab.build:AddStatComparesToTooltip(self.tooltip, calcBase, output, tr("^7Selecting this gem will give you:"))
+				-- Rebuilding this tooltip runs a full build calculation, so only rebuild when the hovered gem or the underlying build changes
+				if self.tooltip:CheckForUpdate(gemData, self.skillsTab.build.outputRevision, self.skillsTab.displayGroup, self.skillsTab.sortGemsByDPSField,
+						self.skillsTab.defaultGemLevel, self.skillsTab.defaultGemQuality, self.skillsTab.defaultCorruptionLevel, self.skillsTab.defaultCorruptionState) then
+					self.tooltip.maxWidth = 500
+					-- No fastCalcOptions here: the tooltip's stat compare shows defensive stats too, so it needs the full (unaccelerated) calc
+					local output = self:CalcOutputWithThisGem(calcFunc, gemData, self.skillsTab.sortGemsByDPSField == "FullDPS")
+					local gemInstance = {
+							level = self.skillsTab:ProcessGemLevel(gemData),
+							quality = self.skillsTab.defaultGemQuality or 0,
+							count = 1,
+							enabled = true,
+							enableGlobal1 = true,
+							enableGlobal2 = true,
+							gemId = gemData.id,
+							nameSpec = gemData.name,
+							skillId = gemData.grantedEffectId,
+							displayEffect = nil,
+							gemData = gemData,
+							corruptLevel = self.skillsTab.defaultCorruptionLevel,
+							corrupted = self.skillsTab.defaultCorruptionState == true,
+						}
+					self:AddGemTooltip(gemInstance)
+					self.tooltip:AddSeparator(10)
+					self.skillsTab.build:AddStatComparesToTooltip(self.tooltip, calcBase, output, "^7Selecting this gem will give you:")
+				end
 				self.tooltip:Draw(x, y + height + 2 + (self.hoverSel - 1) * (height - 4) - scrollBar.offset, width, height - 4, viewPort)
 			end
 		end
 		SetDrawLayer(nil, 0)
 	else
+		self.lastHoverSel = nil
+		self.hoverFrameCount = 0
 		-- not dropped
 		local hoverControl
 		if self.skillsTab.selControl and self.skillsTab.selControl._className == "GemSelectControl" then
@@ -549,11 +711,13 @@ function GemSelectClass:Draw(viewPort, noTooltip)
 		if mOver and (not self.skillsTab.selControl or self.skillsTab.selControl._className ~= "GemSelectControl" or not self.skillsTab.selControl.dropped) and (not noTooltip or self.forceTooltip) then
 			local gemInstance = self.skillsTab.displayGroup.gemList[self.index]
 			local cursorX, cursorY = GetCursorPos()
-			self.tooltip:Clear()
+			-- Clear the update params too, so the dropdown hover tooltip above knows to rebuild
+			self.tooltip:Clear(true)
+			self.tooltip.maxWidth = 600
 			if gemInstance and gemInstance.gemData then
-				self:AddGemTooltip(gemInstance)
+				self:AddGemTooltip(gemInstance, true)
 			else
-				self.tooltip:AddLine(16, tr(toolTipText))
+				self.tooltip:AddLine(16, toolTipText)
 			end
 
 			colorS = 0.5
@@ -561,11 +725,11 @@ function GemSelectClass:Draw(viewPort, noTooltip)
 			if cursorX > (x + width - 18) then
 				colorS = 1
 				self.tooltip:Clear()
-				self.tooltip:AddLine(16, tr("Only show Support gems"))
+				self.tooltip:AddLine(16, "Only show Support gems")
 			elseif (cursorX > (x + width - 40) and cursorX < (cursorX + width - 20)) then
 				colorA = 1
 				self.tooltip:Clear()
-				self.tooltip:AddLine(16, tr("Only show Active gems"))
+				self.tooltip:AddLine(16, "Only show Active gems")
 			end
 
 			-- support shortcut
@@ -598,33 +762,39 @@ function GemSelectClass:CheckSupporting(gemA, gemB)
 		(gemA.gemData.secondaryGrantedEffect and gemA.gemData.secondaryGrantedEffect.support and not gemB.gemData.grantedEffect.support and gemA.supportEffect and gemA.supportEffect.isSupporting and gemA.supportEffect.isSupporting[gemB])
 end
 
-function GemSelectClass:AddGemTooltip(gemInstance)
-	gemTooltip.AddGemTooltip(self.tooltip, self.skillsTab.build, gemInstance)
+function GemSelectClass:AddGemTooltip(gemInstance, includeBuildPlannerNote)
+	gemTooltip.AddGemTooltip(self.tooltip, self.skillsTab.build, gemInstance, { includeBuildPlannerNote = includeBuildPlannerNote })
 end
 function GemSelectClass:OnFocusGained()
 	self.EditControl:OnFocusGained()
 	self.dropped = true
-	self.selIndex = 0
 	self:UpdateSortCache()
 	self:BuildList("")
-	for index, gemId in pairs(self.list) do
-		if skillNameEquals(self.gems[gemId], self.buf) then
-			self.selIndex = index
-			self:ScrollSelIntoView()
-			break
-		end
-	end
+	self:SyncSelection()
 	self.initialBuf = self.buf
-	self.initialIndex = self.selIndex
+	self.initialGemId = self.gemId
+	self.initialGemName = self.gemName
+end
+
+function GemSelectClass:CancelSelection()
+	self.dropped = false
+	self.buf = self.initialBuf or ""
+	self.gemId = self.initialGemId
+	self.gemName = self.initialGemName
+	self:BuildList("")
+	self:SyncSelection()
+	if (self.initialGemId and self.initialGemId ~= "") or (self.initialGemName and self.initialGemName ~= "") then
+		-- Cancel on an existing gem must restore it cleanly and never trigger focusLost deletion
+		self:SetText(self.gemName and self.gemName ~= "" and displaySkillName(self.gemName) or self.buf)
+		self.gemChangeFunc(self.gemId and self.gemId:gsub("%w+:", ""), false, false, true)
+	else
+		self:UpdateGem(false, true, true)
+	end
 end
 
 function GemSelectClass:OnFocusLost()
 	if self.dropped then
-		self.dropped = false
-		if self.noMatches then
-			self:SetText("")
-		end
-		self:UpdateGem(true, true, true)
+		self:CancelSelection()
 	end
 end
 
@@ -658,13 +828,14 @@ function GemSelectClass:OnKeyDown(key, doubleClick)
 	end
 	if self.dropped then
 		if key:match("BUTTON") and not self:IsMouseOver() then
+			self:CancelSelection()
 			return
 		end
 		if key == "LEFTBUTTON" then
 			if self.hoverSel and self.gems[self.list[self.hoverSel]] then
 				self.dropped = false
 				self.selIndex = self.hoverSel
-				self:SetText(trSkill(self.gems[self.list[self.selIndex]].name))
+				self:SetText(displaySkillName(self.gems[self.list[self.selIndex]].name))
 				self:UpdateGem(false, true)
 				return
 			end
@@ -675,16 +846,12 @@ function GemSelectClass:OnKeyDown(key, doubleClick)
 			end
 			self.selIndex = m_max(self.selIndex, 1)
 			if self.gems[self.list[self.selIndex]] then
-				self:SetText(trSkill(self.gems[self.list[self.selIndex]].name))
+				self:SetText(displaySkillName(self.gems[self.list[self.selIndex]].name))
 			end
 			self:UpdateGem(true, true, true)
 			return
 		elseif key == "ESCAPE" then
-			self.dropped = false
-			self:BuildList("")
-			self.buf = self.initialBuf
-			self.selIndex = self.initialIndex
-			self:UpdateGem(false,true, true)
+			self:CancelSelection()
 			return
 		elseif self.controls.scrollBar:IsScrollUpKey(key) then
 			self.controls.scrollBar:Scroll(-1)
@@ -693,7 +860,7 @@ function GemSelectClass:OnKeyDown(key, doubleClick)
 		elseif key == "DOWN" then
 			if self.selIndex < #self.list and not self.noMatches then
 				self.selIndex = self.selIndex + 1
-				self:SetText(trSkill(self.gems[self.list[self.selIndex]].name))
+				self:SetText(displaySkillName(self.gems[self.list[self.selIndex]].name))
 				self:UpdateGem()
 				self:ScrollSelIntoView()
 			end
@@ -703,17 +870,33 @@ function GemSelectClass:OnKeyDown(key, doubleClick)
 				if self.selIndex == 0 then
 					self:SetText(self.searchStr)
 				else
-					self:SetText(trSkill(self.gems[self.list[self.selIndex]].name))
+					self:SetText(displaySkillName(self.gems[self.list[self.selIndex]].name))
 				end
 				self:UpdateGem()
 				self:ScrollSelIntoView()
 			end
 		end
+	elseif key == "RIGHTBUTTON" and IsKeyDown("SHIFT") then
+		-- Shift+Right-Click: edit the per-gem author note for the PoE2 .build export.
+		local gemList = self.skillsTab.displayGroup and self.skillsTab.displayGroup.gemList
+		local gemInstance = gemList and gemList[self.index]
+		if gemInstance then
+			local displayTitle = (gemInstance.nameSpec and gemInstance.nameSpec ~= "") and displaySkillName(gemInstance.nameSpec) or (TranslateUI and TranslateUI("Gem") or "Gem")
+			local title = FormatUI and FormatUI("Note: %s", displayTitle) or ("Note: " .. displayTitle)
+			main:OpenNoteEditPopup(title, gemInstance.note, function(text)
+				gemInstance.note = text
+				self.skillsTab.build.modFlag = true
+			end)
+		end
+		return
 	elseif key == "RETURN" or key == "RIGHTBUTTON" then
 		self.dropped = true
 		self:UpdateSortCache()
-		self.initialIndex = self.selIndex
 		self.initialBuf = self.buf
+		self.initialGemId = self.gemId
+		self.initialGemName = self.gemName
+		self:BuildList("")
+		self:SyncSelection()
 		return self
 	end
 	local newSel = self.EditControl:OnKeyDown(key, doubleClick)

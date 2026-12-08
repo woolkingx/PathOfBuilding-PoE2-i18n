@@ -4,16 +4,16 @@
 -- Specialized UI element for listing and modifying Trade Stat Weight Multipliers.
 --
 
-local function tr(text)
-	return TranslateUI and TranslateUI(text) or text
-end
+---@class TradeStatWeightMultiplierListControl: ListControl
+local TradeStatWeightMultiplierListControlClass = newClass("TradeStatWeightMultiplierListControl", "ListControl")
 
-local TradeStatWeightMultiplierListControlClass = newClass("TradeStatWeightMultiplierListControl", "ListControl", function(self, anchor, rect, list, indexController)
+function TradeStatWeightMultiplierListControlClass:TradeStatWeightMultiplierListControl(anchor, rect, list, indexController)
 	self.list = list
 	self.indexController = indexController
-	self.ListControl(anchor, rect, 16, true, false, self.list)
+	self:ListControl(anchor, rect, 16, true, false, self.list)
 	self.selIndex = nil
-end)
+	return self
+end
 
 function TradeStatWeightMultiplierListControlClass:Draw(viewPort, noTooltip)
 	self.noTooltip = noTooltip
@@ -29,7 +29,7 @@ end
 function TradeStatWeightMultiplierListControlClass:AddValueTooltip(tooltip, index, data)
 	tooltip:Clear()
 	if not self.noTooltip then
-		tooltip:AddLine(16, tr("^7Double click to modify this stats weight multiplier."))
+		tooltip:AddLine(16, "^7Click to modify this stats weight multiplier.")
 	end
 end
 

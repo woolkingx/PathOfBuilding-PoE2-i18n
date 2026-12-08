@@ -8,16 +8,11 @@ local t_insert = table.insert
 local t_remove = table.remove
 local t_sort = table.sort
 
-local function tr(text)
-	return TranslateUI and TranslateUI(text) or text
-end
+---@class PowerReportListControl: ListControl
+local PowerReportListClass = newClass("PowerReportListControl", "ListControl")
 
-local function formatUI(text, ...)
-	return FormatUI and FormatUI(text, ...) or string.format(text, ...)
-end
-
-local PowerReportListClass = newClass("PowerReportListControl", "ListControl", function(self, anchor, rect, nodeSelectCallback)
-	self.ListControl(anchor, rect, 16, "VERTICAL", false)
+function PowerReportListClass:PowerReportListControl(anchor, rect, nodeSelectCallback)
+	self:ListControl(anchor, rect, 16, "VERTICAL", false)
 
 	local width = rect[3]
 	self.powerColumn = { width = width * 0.16, label = "", sortable = true }
@@ -32,9 +27,9 @@ local PowerReportListClass = newClass("PowerReportListControl", "ListControl", f
 	self.nodeSelectCallback = nodeSelectCallback
 	self.showClusters = false
 	self.allocated = false
-	self.label = tr("Building Tree...")
+	self.label = "Building Tree..."
 	
-	self.controls.filterSelect = new("DropDownControl", {"BOTTOMRIGHT", self, "TOPRIGHT"}, {0, -2, 200, 20},
+	self.controls.filterSelect = new("DropDownControl"):DropDownControl({ "BOTTOMRIGHT", self, "TOPRIGHT" }, { 0, -2, 200, 20 },
 		{ "Show Unallocated", "Show Unallocated & Clusters", "Show Allocated" },
 		function(index, value)
 			self.showClusters = index == 2
@@ -42,16 +37,18 @@ local PowerReportListClass = newClass("PowerReportListControl", "ListControl", f
 			self:ReList()
 			self:ReSort(3) -- Sort by power
 		end)
-end)
+	return self
+end
 
 function PowerReportListClass:SetReport(stat, report)
 	self.powerColumn.label = stat and stat.label or ""
 	self.originalList = report or {}
 
 	if stat and stat.stat then
-		self.label = report and tr("Click to focus node on tree") or tr("Building Tree...")
+		self.label = report and "Click to focus node on tree" or "Building Tree..."
 	else
-		self.label = formatUI("^7\"%s\" not supported.  Select a specific stat from the dropdown.", self.powerColumn.label)
+		local statLabel = TranslateUI and TranslateUI(self.powerColumn.label) or self.powerColumn.label
+		self.label = FormatUI and FormatUI('^7"%s" not supported.  Select a specific stat from the dropdown.', statLabel) or ('^7"'..statLabel..'" not supported.  Select a specific stat from the dropdown.')
 	end
 
 	self:ReList()
@@ -110,6 +107,8 @@ function PowerReportListClass:ReList()
 		end
 		if self.allocated then
 			insert = item.allocated
+		elseif item.allocated then
+			insert = false
 		end
 
 		if insert then

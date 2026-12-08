@@ -8,29 +8,47 @@ local m_min = math.min
 local m_max = math.max
 local m_floor = math.floor
 
-local DropDownClass = newClass("DropDownControl", "Control", "ControlHost", "TooltipHost", "SearchHost", function(self, anchor, rect, list, selFunc, tooltipText)
-	self.Control(anchor, rect)
-	self.ControlHost()
-	self.TooltipHost(tooltipText)
-	self.SearchHost(
+local function drawStrikethrough(label, y, lineHeight)
+	local strWidth = DrawStringWidth(lineHeight, "VAR", label or "")
+	SetDrawColor(0.6, 0.6, 0.6)
+	DrawImage(nil, 0, y + lineHeight / 2, strWidth, 1)
+end
+
+---@class DropDownControl: Control, ControlHost, TooltipHost, SearchHost
+local DropDownClass = newClass("DropDownControl", "Control", "ControlHost", "TooltipHost", "SearchHost")
+
+function DropDownClass:DropDownControl(anchor, rect, list, selFunc, tooltipText, ignoreSearchOrder)
+	self:Control(anchor, rect)
+	self:ControlHost()
+	self:TooltipHost(tooltipText)
+	self:SearchHost(
 			-- list to filter
 			function()
 				return self.list
 			end,
 			-- value mapping function
 			function(listVal)
+				local raw
+				local tr
 				if type(listVal) == "table" then
 					if listVal.searchFilter then
-						return StripEscapes(listVal.searchFilter)
+						raw = StripEscapes(listVal.searchFilter)
+						tr = StripEscapes(TranslateUI and TranslateUI(listVal.searchFilter) or listVal.searchFilter)
+						return tr ~= raw and (tr .. "\n" .. raw) or tr
 					end
 					if listVal.label then
-						return StripEscapes(TranslateUI and TranslateUI(listVal.label) or listVal.label)
+						raw = StripEscapes(listVal.label)
+						tr = StripEscapes(self:TranslateLabel(listVal.label))
+						return tr ~= raw and (tr .. "\n" .. raw) or tr
 					end
 				end
-				return StripEscapes(TranslateUI and TranslateUI(listVal) or listVal)
-			end
+				raw = StripEscapes(listVal)
+				tr = StripEscapes(self:TranslateLabel(listVal))
+				return tr ~= raw and (tr .. "\n" .. raw) or tr
+			end,
+		ignoreSearchOrder
 	)
-	self.controls.scrollBar = new("ScrollBarControl", {"TOPRIGHT",self,"TOPRIGHT"}, {-1, 0, 18, 0}, (self.height - 4) * 4)
+	self.controls.scrollBar = new("ScrollBarControl"):ScrollBarControl({ "TOPRIGHT", self, "TOPRIGHT" }, { -1, 0, 18, 0 }, (self.height - 4) * 4)
 	self.controls.scrollBar.height = function()
 		return self.dropHeight + 2
 	end
@@ -50,7 +68,8 @@ local DropDownClass = newClass("DropDownControl", "Control", "ControlHost", "Too
 	-- Set by the parent control. Activates the auto width of the box component.
 	self.enableChangeBoxWidth = false
 	-- self.tag = "-"
-end)
+	return self
+end
 
 -- maps the actual dropdown row index (after eventual filtering) to the original (unfiltered) list index
 function DropDownClass:DropIndexToListIndex(dropIndex)
@@ -111,16 +130,21 @@ function DropDownClass:DrawSearchHighlights(label, searchInfo, x, y, width, heig
 		local endX = 0
 		local last = 0
 		SetDrawColor(1, 1, 0, 0.2)
+		local strippedLabel = StripEscapes(label)
 		for _, range in ipairs(searchInfo.ranges) do
-			if range.from - last - 1 > 0 then
-				startX = DrawStringWidth(height, "VAR", label:sub(last + 1, range.from - 1)) + x + endX
-			else
-				startX = endX
+			if range.from >= 1 and range.from <= #strippedLabel then
+				local clippedTo = m_min(range.to, #strippedLabel)
+				if range.from - last - 1 > 0 then
+					startX = DrawStringWidth(height, "VAR", strippedLabel:sub(last + 1, range.from - 1)) + x + endX
+				else
+					startX = endX
+				end
+				endX = DrawStringWidth(height, "VAR", strippedLabel:sub(range.from, clippedTo)) + x + startX
+				last = clippedTo
+				if endX > startX then
+					DrawImage(nil, startX, y, endX - startX, height)
+				end
 			end
-			endX = DrawStringWidth(height, "VAR", label:sub(range.from, range.to)) + x + startX
-			last = range.to
-
-			DrawImage(nil, startX, y, endX - startX, height)
 		end
 		SetDrawColor(1, 1, 1)
 	end
@@ -304,20 +328,26 @@ function DropDownClass:Draw(viewPort, noTooltip)
 	-- draw selected label or search term
 	local selLabel = nil
 	local selDetail = nil
+	local selStrikethrough = false
 	if self:IsSearchActive() then
-		selLabel = (TranslateUI and TranslateUI("Search:") or "Search:") .. " " .. self:GetSearchTermPretty()
+		selLabel = self:TranslateLabel("Search:") .. " " .. self:GetSearchTermPretty()
 	else
 		local selItem = self.list[self.selIndex]
 		if type(selItem) == "table" then
-			selLabel = selItem.label
-			selDetail = selItem.detail
+			selLabel = self:TranslateLabel(selItem.label)
+			selDetail = self:TranslateLabel(selItem.detail)
+			selStrikethrough = selItem.strikethrough
 		else
-			selLabel = selItem
+			selLabel = self:TranslateLabel(selItem)
 		end
 	end
-	selLabel = self:TranslateLabel(selLabel)
 	SetViewport(x + 2, y + 2, width - height, lineHeight)
 	DrawString(0, 0, "LEFT", lineHeight, "VAR", selLabel or "")
+	if selStrikethrough then
+		drawStrikethrough(selLabel, 0, lineHeight)
+		local textColor = enabled and 1 or 0.66
+		SetDrawColor(textColor, textColor, textColor)
+	end
 	if selDetail ~= nil then
 		local dx = DrawStringWidth(lineHeight, "VAR", selDetail)
 		DrawString(width - dx - 22, 0, "LEFT", lineHeight, "VAR", selDetail)
@@ -371,16 +401,22 @@ function DropDownClass:Draw(viewPort, noTooltip)
 				local label = nil
 				local detail = nil
 				if type(listVal) == "table" then
-					label = listVal.label
-					detail = listVal.detail
-				else 
-					label = listVal
+					label = self:TranslateLabel(listVal.label)
+					detail = self:TranslateLabel(listVal.detail)
+				else
+					label = self:TranslateLabel(listVal)
 				end
-				label = self:TranslateLabel(label)
 				DrawString(0, y, "LEFT", lineHeight, "VAR", label)
+				if type(listVal) == "table" and listVal.strikethrough then
+					drawStrikethrough(label, y, lineHeight)
+					if index == self.hoverSel or index == self.selIndex then
+						SetDrawColor(1, 1, 1)
+					else
+						SetDrawColor(0.66, 0.66, 0.66)
+					end
+				end
 				if detail ~= nil then
-					local detail = listVal.detail
-					dx = DrawStringWidth(lineHeight, "VAR", detail)
+					local dx = DrawStringWidth(lineHeight, "VAR", detail)
 					DrawString(width - dx - 4 - 22, y, "LEFT", lineHeight, "VAR", detail)
 				end
 				self:DrawSearchHighlights(label, searchInfo, 0, y, width - 4, lineHeight)
@@ -464,6 +500,9 @@ function DropDownClass:OnKeyUp(key)
 		if self.dropped and self.controls.scrollBar.enabled then
 			self.controls.scrollBar:Scroll(1)
 		else
+			if main.disableScrollControlInteraction and key == "WHEELDOWN" then
+				return
+			end
 			self:SetSel(self:ListIndexToDropIndex(self.selIndex, 0) + 1)
 		end
 		return self
@@ -475,6 +514,9 @@ function DropDownClass:OnKeyUp(key)
 		if self.dropped and self.controls.scrollBar.enabled then
 			self.controls.scrollBar:Scroll(-1)
 		else
+			if main.disableScrollControlInteraction and key == "WHEELUP" then
+				return
+			end
 			self:SetSel(self:ListIndexToDropIndex(self.selIndex, 0) - 1)
 		end
 		return self
@@ -511,12 +553,18 @@ function DropDownClass:CheckDroppedWidth(enable)
 		  -- do not be smaller than the created width
 		local dWidth = self.width
 		for _, line in ipairs(self.list) do
+			local detailWidth = 0
 			if type(line) == "table" then
+				if line.detail then
+					-- Reserve the same right padding used when drawing the detail,
+					-- plus spacing between it and the label.
+					detailWidth = DrawStringWidth(lineHeight, "VAR", self:TranslateLabel(line.detail)) + 26
+				end
 				line = line.label or ""
 			end
 			line = self:TranslateLabel(line)
 			  -- +10 to stop clipping
-			dWidth = m_max(dWidth, DrawStringWidth(lineHeight, "VAR", line or "") + 10)
+			dWidth = m_max(dWidth, DrawStringWidth(lineHeight, "VAR", line or "") + detailWidth + 10)
 		end
 		  -- no greater than self.maxDroppedWidth
 		self.droppedWidth = m_min(dWidth + scrollWidth, self.maxDroppedWidth)
@@ -525,6 +573,7 @@ function DropDownClass:CheckDroppedWidth(enable)
 			if type(line) == "table" then
 				line = line.label
 			end
+			line = self:TranslateLabel(line)
 			-- add 20 to account for the 'down arrow' in the box
 			local boxWidth
 			boxWidth = DrawStringWidth(lineHeight, "VAR", line or "") + 20

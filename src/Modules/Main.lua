@@ -56,7 +56,7 @@ end
 local tempTable1 = { }
 local tempTable2 = { }
 
-main = new("ControlHost")
+main = new("ControlHost"):ControlHost()
 
 function main:Init()
 	self:DetectUnicodeSupport()
@@ -124,9 +124,10 @@ function main:Init()
 	self.showFlavourText = true
 	self.showAnimations = true
 	self.showAllItemAffixes = true
+	self.disableScrollControlInteraction = false
 	self.langLocale = lang.defaultLocale
 	self.errorReadingSettings = false
-	
+
 	if not SetDPIScaleOverridePercent then SetDPIScaleOverridePercent = function(scale) end end
 
 	if launch.devMode and IsKeyDown("CTRL") or os.getenv("REGENERATE_MOD_CACHE") == "1" then
@@ -135,7 +136,9 @@ function main:Init()
 		self.saveNewModCache = true
 	else
 		-- Load mod cache
-		LoadModule("Data/ModCache", modLib.parseModCache)
+		for k, v in pairs(LoadModule("Data/ModCache")) do
+			modLib.parseModCache[k] = v
+		end
 	end
 
 	--[[ this does not work properly anymore see PR #7675
@@ -154,14 +157,17 @@ function main:Init()
 		self:ChangeUserPath(self.userPath, ignoreBuild)
 	end
 
-	self.uniqueDB = { list = { }, loading = true }
-	self.rareDB = { list = { }, loading = true }
+	---@type ItemDBData
+	self.uniqueDB = { list = {}, loading = true }
+	---@type ItemDBData
+	self.rareDB = { list = {}, loading = true }
 
 	local function loadItemDBs()
 		for type, typeList in pairsYield(data.uniques) do
 			for _, raw in pairs(typeList) do
-				newItem = new("Item", raw, "UNIQUE", true)
+				local newItem = new("Item"):Item(raw, "UNIQUE", true)
 				if newItem.base then
+					itemLib.addRuneforgingBaseVariants(newItem)
 					self.uniqueDB.list[newItem.name] = newItem
 				elseif launch.devMode then
 					ConPrintf("Unique DB unrecognised item of type '%s':\n%s", type, raw)
@@ -173,7 +179,7 @@ function main:Init()
 		ConPrintf("Uniques loaded")
 
 		for _, raw in pairsYield(data.rares) do
-			newItem = new("Item", raw, "RARE", true)
+			local newItem = new("Item"):Item(raw, "RARE", true)
 			if newItem.base then
 				if newItem.crafted then
 					if newItem.base.implicit and #newItem.implicitModLines == 0 then
@@ -200,67 +206,69 @@ function main:Init()
 		local saved = self.defaultItemAffixQuality
 		self.defaultItemAffixQuality = 0.5
 		loadItemDBs()
+		local ignoredCats = { Item = true, Runes = true }
+		for modCategoryName, mods in pairs(data.itemMods) do
+			if not ignoredCats[modCategoryName] then
+				for _, mod in pairs(mods) do
+					-- the trade hash field is split by stat descriptor, which
+					-- means we shouldn't have problems with long stats being
+					-- split
+					for _, line in pairs(mod.tradeHashes) do
+						local rangedLine = itemLib.applyRange(table.concat(line, " "), 0.5)
+						modLib.parseMod(rangedLine)
+					end
+				end
+			end
+		end
 		self:SaveModCache()
 		self.defaultItemAffixQuality = saved
 	end
 
-	self.anchorMain = new("Control", nil, {4, 0, 0, 0})
+	self.anchorMain = new("Control"):Control(nil, { 4, 0, 0, 0 })
 	self.anchorMain.y = function()
 		return self.screenH - 4
 	end
-	self.controls.options = new("ButtonControl", {"BOTTOMLEFT",self.anchorMain,"BOTTOMLEFT"}, {0, 0, 68, 20}, "Options", function()
+	self.controls.options = new("ButtonControl"):ButtonControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 0, 0, 68, 20 }, "Options", function()
 		self:OpenOptionsPopup()
 	end)
-	self.controls.options.label = function()
-		return lang:Pob("Options")
-	end
-	self.controls.about = new("ButtonControl", {"BOTTOMLEFT",self.anchorMain,"BOTTOMLEFT"}, {72, 0, 68, 20}, "About", function()
+	self.controls.about = new("ButtonControl"):ButtonControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 72, 0, 68, 20 }, "About", function()
 		self:OpenAboutPopup()
 	end)
-	self.controls.about.label = function()
-		return lang:Pob("About")
-	end
-	self.controls.applyUpdate = new("ButtonControl", {"BOTTOMLEFT",self.anchorMain,"BOTTOMLEFT"}, {0, -24, 140, 20}, "^x50E050Update Ready", function()
+	self.controls.applyUpdate = new("ButtonControl"):ButtonControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 0, -24, 140, 20 }, "^x50E050Update Ready", function()
 		self:OpenUpdatePopup()
 	end)
-	self.controls.applyUpdate.label = function()
-		return "^x50E050"..lang:Pob("Update Ready")
-	end
 	self.controls.applyUpdate.shown = function()
 		return launch.updateAvailable and launch.updateAvailable ~= "none"
 	end
-	self.controls.checkUpdate = new("ButtonControl", {"BOTTOMLEFT",self.anchorMain,"BOTTOMLEFT"}, {0, -24, 140, 20}, "", function()
+	self.controls.checkUpdate = new("ButtonControl"):ButtonControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 0, -24, 140, 20 }, "", function()
 		launch:CheckForUpdate()
 	end)
 	self.controls.checkUpdate.shown = function()
 		return not launch.devMode and (not launch.updateAvailable or launch.updateAvailable == "none")
 	end
 	self.controls.checkUpdate.label = function()
-		return launch.updateCheckRunning and launch.updateProgress or lang:Pob("Check for Update")
+		return launch.updateCheckRunning and launch.updateProgress or "Check for Update"
 	end
 	self.controls.checkUpdate.enabled = function()
 		return not launch.updateCheckRunning
 	end
-	self.controls.forkLabel = new("LabelControl", {"BOTTOMLEFT",self.anchorMain,"BOTTOMLEFT"}, {148, -26, 0, 16}, "")
+	self.controls.forkLabel = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 148, -26, 0, 16 }, "")
 	self.controls.forkLabel.label = function()
-		return "^8PoB Community Fork"
+		return "^8pob2-i18n Fork"
 	end
-	self.controls.versionLabel = new("LabelControl", {"BOTTOMLEFT",self.anchorMain,"BOTTOMLEFT"}, {148, -2, 0, 16}, "")
+	self.controls.versionLabel = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 148, -2, 0, 16 }, "")
 	self.controls.versionLabel.label = function()
-		local branch = launch.versionBranch == "dev" and " " .. lang:Pob("(Dev)") or launch.versionBranch == "beta" and " " .. lang:Pob("(Beta)") or ""
-		return FormatUI and FormatUI("^8Version: %s%s", launch.versionNumber, branch) or "^8Version: "..launch.versionNumber..branch
+		local branch = launch.versionBranch == "dev" and " " .. translateUI("(Dev)") or launch.versionBranch == "beta" and " " .. translateUI("(Beta)") or ""
+		return formatUI("^8Version: %s%s", launch.versionNumber, branch)
 	end
-	self.controls.devMode = new("LabelControl", {"BOTTOMLEFT",self.anchorMain,"BOTTOMLEFT"}, {0, -26, 0, 20}, colorCodes.NEGATIVE.."Dev Mode")
+	self.controls.devMode = new("LabelControl"):LabelControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 0, -26, 0, 20 }, colorCodes.NEGATIVE .. "Dev Mode")
 	self.controls.devMode.shown = function()
 		return launch.devMode
 	end
-	self.controls.dismissToast = new("ButtonControl", {"BOTTOMLEFT",self.anchorMain,"BOTTOMLEFT"}, {0, function() return -self.mainBarHeight + self.toastHeight end, 80, 20}, "Dismiss", function()
+	self.controls.dismissToast = new("ButtonControl"):ButtonControl({ "BOTTOMLEFT", self.anchorMain, "BOTTOMLEFT" }, { 0, function() return -self.mainBarHeight + self.toastHeight end, 80, 20 }, "Dismiss", function()
 		self.toastMode = "HIDING"
 		self.toastStart = GetTime()
 	end)
-	self.controls.dismissToast.label = function()
-		return lang:Pob("Dismiss")
-	end
 	self.controls.dismissToast.shown = function()
 		return self.toastMode == "SHOWN"
 	end
@@ -269,14 +277,15 @@ function main:Init()
 	self.toastMessages = { }
 
 	if launch.devMode and GetTime() >= 0 and GetTime() < 15000 then
-		t_insert(self.toastMessages, translateUI([[^xFF7700Warning: ^7Developer Mode active!
+		t_insert(self.toastMessages, [[
+^xFF7700Warning: ^7Developer Mode active!
 The program is currently running in developer
 mode, which is not intended for normal use.
 If you are not expecting this, then you may have
 set up the program from the source .zip instead
 of using one of the installers. If that is the case,
 please reinstall using one of the installers from
-the "Releases" section of the GitHub page.]]))
+the "Releases" section of the GitHub page.]])
 	end
 
 	self.onFrameFuncs = {
@@ -305,8 +314,9 @@ the "Releases" section of the GitHub page.]]))
 end
 
 function main:DetectUnicodeSupport()
-	-- PoeCharm has utf8 global that normal PoB doesn't have
-	self.unicode = type(_G.utf8) == "table"
+	-- PoeCharm has utf8 global that normal PoB doesn't have; PoB runtime provides lua-utf8
+	local hasUtf8 = type(_G.utf8) == "table" or pcall(require, "lua-utf8")
+	self.unicode = hasUtf8
 	if self.unicode then
 		ConPrintf("Unicode support detected")
 	end
@@ -315,7 +325,13 @@ end
 function main:SaveModCache()
 	-- Update mod cache
 	local out = io.open("Data/ModCache.lua", "w")
-	out:write('local c=...')
+	out:write('local c = {}\n')
+	-- luajit has problems with loading large tables due to require() and
+	-- LoadModule wrapping the loaded file in a function, which means the
+	-- program runs out of constants and crashes. this works around that by
+	-- splitting the mod cache into functions of 5k statements
+	local count = 0
+	out:write("(function()\n")
 	for line, dat in pairsSortByKey(modLib.parseModCache) do
 		if not dat[1] or not dat[1][1] or (dat[1][1].name ~= "JewelFunc" and dat[1][1].name ~= "ExtraJewelFunc") then
 			out:write('c["', line:gsub("\n","\\n"), '"]={')
@@ -329,8 +345,15 @@ function main:SaveModCache()
 			else
 				out:write(',nil}\n')
 			end
+			if count == 5000 then
+				out:write("end)();(function()\n")
+				count = 0
+			else
+				count += 1
+			end
 		end
 	end
+	out:write("end)();\nreturn c\n")
 	out:close()
 end
 
@@ -341,7 +364,7 @@ function main:LoadTree(treeVersion)
 	elseif isValueInTable(treeVersionList, treeVersion) then
 		data.setJewelRadiiGlobally(treeVersion)
 		--ConPrintf("[main:LoadTree] - Lazy Loading Tree " .. treeVersion)
-		self.tree[treeVersion] = new("PassiveTree", treeVersion)
+		self.tree[treeVersion] = new("PassiveTree"):PassiveTree(treeVersion)
 		return self.tree[treeVersion]
 	end
 	return nil
@@ -394,7 +417,7 @@ function main:OnFrame()
 	self:CallMode("OnFrame", self.inputEvents, self.viewPort)
 
 	if launch.updateErrMsg then
-		t_insert(self.toastMessages, FormatUI and FormatUI("Update check failed!\n%s", launch.updateErrMsg) or string.format("Update check failed!\n%s", launch.updateErrMsg))
+		t_insert(self.toastMessages, formatUI("Update check failed!\n%s", launch.updateErrMsg))
 		launch.updateErrMsg = nil
 	end
 	if launch.updateAvailable then
@@ -412,7 +435,8 @@ function main:OnFrame()
 		if not self.toastMode then
 			self.toastMode = "SHOWING"
 			self.toastStart = GetTime()
-			self.toastHeight = #self.toastMessages[1]:gsub("[^\n]","") * 16 + 20 + 40
+			local toastText = translateUI(self.toastMessages[1])
+			self.toastHeight = #toastText:gsub("[^\n]","") * 16 + 20 + 40
 		end
 		if self.toastMode == "SHOWING" then
 			local now = GetTime()
@@ -435,13 +459,14 @@ function main:OnFrame()
 			end
 		end
 		if self.toastMode then
+			local toastText = translateUI(self.toastMessages[1])
 			SetDrawColor(0.85, 0.85, 0.85)
 			DrawImage(nil, 0, self.screenH - self.mainBarHeight, 312, self.mainBarHeight)
 			SetDrawColor(0.1, 0.1, 0.1)
 			DrawImage(nil, 0, self.screenH - self.mainBarHeight + 4, 308, self.mainBarHeight - 4)
 			SetDrawColor(1, 1, 1)
-			DrawString(4, self.screenH - self.mainBarHeight + 8, "LEFT", 20, "VAR", self.toastMessages[1]:gsub("\n.*",""))
-			DrawString(4, self.screenH - self.mainBarHeight + 28, "LEFT", 16, "VAR", self.toastMessages[1]:gsub("^[^\n]*\n?",""))
+			DrawString(4, self.screenH - self.mainBarHeight + 8, "LEFT", 20, "VAR", toastText:gsub("\n.*",""))
+			DrawString(4, self.screenH - self.mainBarHeight + 28, "LEFT", 16, "VAR", toastText:gsub("^[^\n]*\n?",""))
 		end
 	end
 
@@ -490,7 +515,7 @@ function main:OnFrame()
 	SetDrawColor(0, 0, 0)
 	DrawImage(nil, par + 500, 200, 2, 750)
 	DrawImage(nil, 500, par + 200, 759, 2)]]
-	
+
 	if self.inputEvents and not itemLib.wiki.triggered then
 		for _, event in ipairs(self.inputEvents) do
 			if event.type == "KeyUp" and event.key == "F1" then
@@ -593,9 +618,6 @@ function main:LoadSettings(ignoreBuild)
 				if node.attrib.buildSortMode then
 					self.buildSortMode = node.attrib.buildSortMode
 				end
-				if node.attrib.langLocale then
-					self.langLocale = node.attrib.langLocale
-				end
 				launch.connectionProtocol = tonumber(node.attrib.connectionProtocol)
 				launch.proxyURL = node.attrib.proxyURL
 				if node.attrib.buildPath then
@@ -687,9 +709,15 @@ function main:LoadSettings(ignoreBuild)
 				if node.attrib.showAllItemAffixes then
 					self.showAllItemAffixes = node.attrib.showAllItemAffixes == "true"
 				end
+				if node.attrib.disableScrollControlInteraction then
+					self.disableScrollControlInteraction = node.attrib.disableScrollControlInteraction == "true"
+				end
 				if node.attrib.dpiScaleOverridePercent then
 					self.dpiScaleOverridePercent = tonumber(node.attrib.dpiScaleOverridePercent) or 0
 					SetDPIScaleOverridePercent(self.dpiScaleOverridePercent)
+				end
+				if node.attrib.langLocale then
+					self.langLocale = node.attrib.langLocale
 				end
 			end
 		end
@@ -727,7 +755,7 @@ function main:LoadSharedItems()
 								rawItem.raw = subChild
 							end
 						end
-						local newItem = new("Item", rawItem.raw)
+						local newItem = new("Item"):Item(rawItem.raw)
 						t_insert(self.sharedItemList, newItem)
 					elseif child.elem == "ItemSet" then
 						local sharedItemSet = { title = child.attrib.title, slots = { } }
@@ -739,7 +767,7 @@ function main:LoadSharedItems()
 										rawItem.raw = subChild
 									end
 								end
-								local newItem = new("Item", rawItem.raw)
+								local newItem = new("Item"):Item(rawItem.raw)
 								sharedItemSet.slots[grandChild.attrib.slotName] = newItem
 							end
 						end
@@ -794,7 +822,6 @@ function main:SaveSettings()
 	t_insert(setXML, sharedItemList)
 	t_insert(setXML, { elem = "Misc", attrib = {
 		buildSortMode = self.buildSortMode,
-		langLocale = self.langLocale,
 		connectionProtocol = tostring(launch.connectionProtocol),
 		proxyURL = launch.proxyURL,
 		buildPath = (self.buildPath ~= self.defaultBuildPath and self.buildPath or nil),
@@ -823,7 +850,9 @@ function main:SaveSettings()
 		showFlavourText = tostring(self.showFlavourText),
 		showAnimations = tostring(self.showAnimations),
 		showAllItemAffixes = tostring(self.showAllItemAffixes),
-		dpiScaleOverridePercent = tostring(self.dpiScaleOverridePercent)
+		disableScrollControlInteraction = tostring(self.disableScrollControlInteraction),
+		dpiScaleOverridePercent = tostring(self.dpiScaleOverridePercent),
+		langLocale = self.langLocale
 	} })
 	local res, errMsg = common.xml.SaveXMLFile(setXML, self.userPath.."Settings.xml")
 	if not res then
@@ -836,16 +865,11 @@ function main:OpenPathPopup(invalidPath, errMsg, ignoreBuild)
 	local controls = { }
 	local defaultLabelPlacementX = 8
 
-	controls.label = new("LabelControl", { "TOPLEFT", nil, "TOPLEFT" }, { defaultLabelPlacementX, 20, 206, 16 }, function()
+	controls.label = new("LabelControl"):LabelControl({ "TOPLEFT", nil, "TOPLEFT" }, { defaultLabelPlacementX, 20, 206, 16 }, function()
 		local path = invalidPath:gsub("?", "^1?^7").."/Path of Building/"
-		return FormatUI and FormatUI("^7User settings path cannot be loaded: %s\nCurrent Path: %s\nIf this location is managed by OneDrive, navigate to that folder and manually try\nto open Settings.xml in a text editor before re-opening Path of Building\nOtherwise, specify a new location for your Settings.xml:", errMsg, path) or
-			"^7User settings path cannot be loaded: ".. errMsg ..
-			"\nCurrent Path: "..path..
-			"\nIf this location is managed by OneDrive, navigate to that folder and manually try" ..
-			"\nto open Settings.xml in a text editor before re-opening Path of Building" ..
-			"\nOtherwise, specify a new location for your Settings.xml:"
+		return formatUI("^7User settings path cannot be loaded: %s\nCurrent Path: %s\nIf this location is managed by OneDrive, navigate to that folder and manually try\nto open Settings.xml in a text editor before re-opening Path of Building\nOtherwise, specify a new location for your Settings.xml:", errMsg, path)
 	end)
-	controls.userPath = new("EditControl", { "TOPLEFT", controls.label, "TOPLEFT" }, { 0, 60, 206, 20 }, invalidPath, nil, nil, nil, function(buf)
+	controls.userPath = new("EditControl"):EditControl({ "TOPLEFT", controls.label, "TOPLEFT" }, { 0, 60, 206, 20 }, invalidPath, nil, nil, nil, function(buf)
 		invalidPath = sanitiseText(buf)
 		if not invalidPath:match("?") then
 			controls.save.enabled = true
@@ -853,17 +877,17 @@ function main:OpenPathPopup(invalidPath, errMsg, ignoreBuild)
 			controls.save.enabled = false
 		end
 	end)
-	controls.save = new("ButtonControl", { "TOPLEFT", controls.userPath, "TOPLEFT" }, { 0, 26, 206, 20 }, "Save", function()
+	controls.save = new("ButtonControl"):ButtonControl({ "TOPLEFT", controls.userPath, "TOPLEFT" }, { 0, 26, 206, 20 }, "Save", function()
 		local res, msg = MakeDir(controls.userPath.buf)
 		if not res and msg ~= "No error" then
-			self:OpenMessagePopup("Error", FormatUI and FormatUI("Couldn't create '%s' : %s", controls.userPath.buf, msg) or "Couldn't create '"..controls.userPath.buf.."' : "..msg)
+			self:OpenMessagePopup("Error", formatUI("Couldn't create '%s' : %s", controls.userPath.buf, msg))
 		else
 			self:ChangeUserPath(controls.userPath.buf, ignoreBuild)
 			self:ClosePopup()
 		end
 	end)
 	controls.save.enabled = false
-	controls.cancel = new("ButtonControl", nil, { 0, 0, 0, 0 }, "Cancel", function()
+	controls.cancel = new("ButtonControl"):ButtonControl(nil, { 0, 0, 0, 0 }, "Cancel", function()
 		-- Do nothing, require user to enter a location
 	end)
 	self:OpenPopup(600, 150, "Change Settings Path", controls, "save", nil, "cancel")
@@ -911,14 +935,15 @@ function main:OpenOptionsPopup(savedState)
 		showFlavourText = self.showFlavourText,
 		showAnimations = self.showAnimations,
 		showAllItemAffixes = self.showAllItemAffixes,
-		langLocale = self.langLocale,
-		dpiScaleOverridePercent = self.dpiScaleOverridePercent
+		disableScrollControlInteraction = self.disableScrollControlInteraction,
+		dpiScaleOverridePercent = self.dpiScaleOverridePercent,
+		langLocale = self.langLocale
 	}
 
 	-- NOTE: Height needs to be adjusted if more menu options are added
 	local oneColumnHeightReq = 876 -- Min height required to not split menu into two columns
 	local columnWidth = 600
-	
+
 	local startingY = 20
 	local currentY = startingY
 	local currentX = 0 -- initialized at `0`, only used for two-column layouts
@@ -927,11 +952,11 @@ function main:OpenOptionsPopup(savedState)
 	local useTwoColumns = self.screenH < oneColumnHeightReq and self.screenW >= columnWidth * 2
 	local useScrollBar = self.screenH < oneColumnHeightReq and not useTwoColumns
 	local scrollBarWidth = useScrollBar and 18 or 0
-	
+
 	local popupWidth = useTwoColumns and columnWidth * 2 or columnWidth
 
 	-- Scrollbar anchor
-	controls.sectionAnchor = new("Control", { "TOPLEFT", nil, "TOPLEFT" }, { 0, 0, popupWidth, 0 })
+	controls.sectionAnchor = new("Control"):Control({ "TOPLEFT", nil, "TOPLEFT" }, { 0, 0, popupWidth, 0 })
 
 	-- local func to make a new line with a heightModifier
 	local function nextRow(heightModifier)
@@ -943,20 +968,23 @@ function main:OpenOptionsPopup(savedState)
 	-- local func to make a new section header
 	local function drawSectionHeader(id, title, omitHorizontalLine)
 		local headerBGColor ={ .6, .6, .6}
-		controls["section-"..id .. "-bg"] = new("RectangleOutlineControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + scrollBarWidth + 8, currentY, columnWidth - (scrollBarWidth * 2) - 17, 26 }, headerBGColor, 1)
+		controls["section-" .. id .. "-bg"] = new("RectangleOutlineControl"):RectangleOutlineControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + scrollBarWidth + 8, currentY, columnWidth - (scrollBarWidth * 2) - 17, 26 }, headerBGColor, 1)
 		nextRow(.2)
-		controls["section-"..id .. "-label"] = new("LabelControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + columnWidth / 2 - 60, currentY, 0, 16 }, "^7" .. lang:Pob(title))
+		controls["section-" .. id .. "-label"] = new("LabelControl"):LabelControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + columnWidth / 2 - 60, currentY, 0, 16 }, "^7" .. title)
 		nextRow(1.5)
 	end
 
 	local defaultLabelSpacingPx = -4
 	local defaultLabelPlacementX = columnWidth*0.45
-	local function ui(msgid)
-		return lang:Pob(msgid)
-	end
 	local function refreshLocalizedRuntimeControls()
-		if self.mode == "BUILD" and self.modes.BUILD and self.modes.BUILD.UpdateClassDropdowns then
-			self.modes.BUILD:UpdateClassDropdowns()
+		if self.mode == "BUILD" and self.modes.BUILD then
+			if self.modes.BUILD.UpdateClassDropdowns then
+				self.modes.BUILD:UpdateClassDropdowns()
+			end
+			local skillsTab = self.modes.BUILD.skillsTab
+			if skillsTab and skillsTab.displayGroup and skillsTab.SetDisplayGroup then
+				skillsTab:SetDisplayGroup(skillsTab.displayGroup)
+			end
 			self.modes.BUILD.buildFlag = true
 		end
 		if self.mode == "LIST" and self.modes.LIST and self.modes.LIST.BuildList then
@@ -966,37 +994,37 @@ function main:OpenOptionsPopup(savedState)
 
 	drawSectionHeader("app", "Application options")
 
-	controls.language = new("DropDownControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 150, 18 }, lang:GetLocaleList(), function(index, value)
+	controls.language = new("DropDownControl"):DropDownControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 150, 18 }, lang:GetLocaleList(), function(index, value)
 		self.langLocale = value.locale
 		lang:SetLocale(self.langLocale)
 		refreshLocalizedRuntimeControls()
 		self:ClosePopup()
 		self:OpenOptionsPopup(savedState)
 	end)
-	controls.languageLabel = new("LabelControl", { "RIGHT", controls.language, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7"..ui("Language:"))
+	controls.languageLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.language, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Language:")
 	controls.language:SelByValue(self.langLocale, "locale")
 
 	nextRow()
 
-	controls.connectionProtocol = new("DropDownControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 100, 18 }, {
+	controls.connectionProtocol = new("DropDownControl"):DropDownControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 100, 18 }, {
 		{ label = "Auto", protocol = 0 },
 		{ label = "IPv4", protocol = 1 },
 		{ label = "IPv6", protocol = 2 },
 	}, function(index, value)
 		self.connectionProtocol = value.protocol
 	end)
-	controls.connectionProtocolLabel = new("LabelControl", { "RIGHT", controls.connectionProtocol, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7"..ui("Connection Protocol:"))
+	controls.connectionProtocolLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.connectionProtocol, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Connection Protocol:")
 	controls.connectionProtocol.tooltipText = "Changes which protocol is used when downloading updates and importing builds."
 	controls.connectionProtocol:SelByValue(launch.connectionProtocol, "protocol")
 
 	nextRow()
-	controls.proxyType = new("DropDownControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 80, 18 }, {
+	controls.proxyType = new("DropDownControl"):DropDownControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 80, 18 }, {
 		{ label = "HTTP", scheme = "http" },
 		{ label = "SOCKS", scheme = "socks5" },
 		{ label = "SOCKS5H", scheme = "socks5h" },
 	})
-	controls.proxyLabel = new("LabelControl", { "RIGHT", controls.proxyType, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7"..ui("Proxy server:"))
-	controls.proxyURL = new("EditControl", { "LEFT", controls.proxyType, "RIGHT" }, { 4, 0, 206, 18 })
+	controls.proxyLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.proxyType, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Proxy server:")
+	controls.proxyURL = new("EditControl"):EditControl({ "LEFT", controls.proxyType, "RIGHT" }, { 4, 0, 206, 18 })
 
 	if launch.proxyURL then
 		local scheme, url = launch.proxyURL:match("(%w+)://(.+)")
@@ -1005,7 +1033,7 @@ function main:OpenOptionsPopup(savedState)
 	end
 
 	nextRow()
-	controls.dpiScaleOverride = new("DropDownControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 150, 18 }, {
+	controls.dpiScaleOverride = new("DropDownControl"):DropDownControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 150, 18 }, {
 		{ label = "Use system default", percent = 0 },
 		{ label = "100%", percent = 100 },
 		{ label = "125%", percent = 125 },
@@ -1021,100 +1049,99 @@ function main:OpenOptionsPopup(savedState)
 		self:ClosePopup()
 		self:OpenOptionsPopup(savedState)
 	end)
-	controls.dpiScaleOverrideLabel = new("LabelControl", { "RIGHT", controls.dpiScaleOverride, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7"..ui("UI scaling override:"))
+	controls.dpiScaleOverrideLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.dpiScaleOverride, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7UI scaling override:")
 	controls.dpiScaleOverride.tooltipText = "Overrides Windows DPI scaling inside Path of Building.\nChoose a percentage between 100% and 250% or revert to the system default."
 	controls.dpiScaleOverride:SelByValue(self.dpiScaleOverridePercent, "percent")
 
 	nextRow()
-	controls.buildPath = new("EditControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 290, 18 })
-	controls.buildPathLabel = new("LabelControl", { "RIGHT", controls.buildPath, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7"..ui("Build save path:"))
+	controls.buildPath = new("EditControl"):EditControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 290, 18 })
+	controls.buildPathLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.buildPath, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Build save path:")
 	if self.buildPath ~= self.defaultBuildPath then
 		controls.buildPath:SetText(self.buildPath)
 	end
-	controls.buildPath.tooltipText = FormatUI and FormatUI("Overrides the default save location for builds.\nThe default location is: '%s'", self.defaultBuildPath) or
-		"Overrides the default save location for builds.\nThe default location is: '"..self.defaultBuildPath.."'"
+	controls.buildPath.tooltipText = formatUI("Overrides the default save location for builds.\nThe default location is: '%s'", self.defaultBuildPath)
 
 	nextRow()
-	controls.nodePowerTheme = new("DropDownControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 100, 18 }, {
+	controls.nodePowerTheme = new("DropDownControl"):DropDownControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 100, 18 }, {
 		{ label = "Red & Blue", theme = "RED/BLUE" },
 		{ label = "Red & Green", theme = "RED/GREEN" },
 		{ label = "Green & Blue", theme = "GREEN/BLUE" },
 	}, function(index, value)
 		self.nodePowerTheme = value.theme
 	end)
-	controls.nodePowerThemeLabel = new("LabelControl", { "RIGHT", controls.nodePowerTheme, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7"..ui("Node Power colours:"))
+	controls.nodePowerThemeLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.nodePowerTheme, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Node Power colours:")
 	controls.nodePowerTheme.tooltipText = "Changes the colour scheme used for the node power display on the passive tree."
 	controls.nodePowerTheme:SelByValue(self.nodePowerTheme, "theme")
 
 	nextRow()
-	controls.colorPositive = new("EditControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 100, 18 }, tostring(self.colorPositive:gsub('^(^)', '0')), nil, nil, 8, function(buf)
+	controls.colorPositive = new("EditControl"):EditControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 100, 18 }, tostring(self.colorPositive:gsub('^(^)', '0')), nil, nil, 8, function(buf)
 		local match = string.match(buf, "0x%x+")
 		if match and #match == 8 then
 			updateColorCode("POSITIVE", buf)
 			self.colorPositive = buf
 		end
 	end)
-	controls.colorPositiveLabel = new("LabelControl", { "RIGHT", controls.colorPositive, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Hex colour for positive values:")
-	controls.colorPositive.tooltipText = FormatUI and FormatUI("Overrides the default hex colour for positive values in breakdowns. \nExpected format is 0x000000. The default value is %s.\nIf updating while inside a build, please re-load the build after saving.", tostring(defaultColorCodes.POSITIVE:gsub('^(^)', '0'))) or
-		"Overrides the default hex colour for positive values in breakdowns. \nExpected format is 0x000000. " ..
-		"The default value is " .. tostring(defaultColorCodes.POSITIVE:gsub('^(^)', '0')) .. ".\nIf updating while inside a build, please re-load the build after saving."
+	controls.colorPositiveLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.colorPositive, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Hex colour for positive values:")
+	controls.colorPositive.tooltipText = formatUI("Overrides the default hex colour for positive values in breakdowns. \nExpected format is 0x000000. The default value is %s.\nIf updating while inside a build, please re-load the build after saving.", tostring(defaultColorCodes.POSITIVE:gsub('^(^)', '0')))
 
 	nextRow()
-	controls.colorNegative = new("EditControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 100, 18 }, tostring(self.colorNegative:gsub('^(^)', '0')), nil, nil, 8, function(buf)
+	controls.colorNegative = new("EditControl"):EditControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 100, 18 }, tostring(self.colorNegative:gsub('^(^)', '0')), nil, nil, 8, function(buf)
 		local match = string.match(buf, "0x%x+")
 		if match and #match == 8 then
 			updateColorCode("NEGATIVE", buf)
 			self.colorNegative = buf
 		end
 	end)
-	controls.colorNegativeLabel = new("LabelControl", { "RIGHT", controls.colorNegative, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Hex colour for negative values:")
-	controls.colorNegative.tooltipText = FormatUI and FormatUI("Overrides the default hex colour for negative values in breakdowns. \nExpected format is 0x000000. The default value is %s.\nIf updating while inside a build, please re-load the build after saving.", tostring(defaultColorCodes.NEGATIVE:gsub('^(^)', '0'))) or
-		"Overrides the default hex colour for negative values in breakdowns. \nExpected format is 0x000000. " ..
-		"The default value is " .. tostring(defaultColorCodes.NEGATIVE:gsub('^(^)', '0')) .. ".\nIf updating while inside a build, please re-load the build after saving."
+	controls.colorNegativeLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.colorNegative, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Hex colour for negative values:")
+	controls.colorNegative.tooltipText = formatUI("Overrides the default hex colour for negative values in breakdowns. \nExpected format is 0x000000. The default value is %s.\nIf updating while inside a build, please re-load the build after saving.", tostring(defaultColorCodes.NEGATIVE:gsub('^(^)', '0')))
 
 	nextRow()
 
-	controls.colorHighlight = new("EditControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 100, 18 }, tostring(self.colorHighlight:gsub('^(^)', '0')), nil, nil, 8, function(buf)
+	controls.colorHighlight = new("EditControl"):EditControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 100, 18 }, tostring(self.colorHighlight:gsub('^(^)', '0')), nil, nil, 8, function(buf)
 		local match = string.match(buf, "0x%x+")
 		if match and #match == 8 then
 			updateColorCode("HIGHLIGHT", buf)
 			self.colorHighlight = buf
 		end
 	end)
-	controls.colorHighlightLabel = new("LabelControl", { "RIGHT", controls.colorHighlight, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Hex colour for highlight nodes:")
-	controls.colorHighlight.tooltipText = FormatUI and FormatUI("Overrides the default hex colour for highlighting nodes in passive tree search. \nExpected format is 0x000000. The default value is %s\nIf updating while inside a build, please re-load the build after saving.", tostring(defaultColorCodes.HIGHLIGHT:gsub('^(^)', '0'))) or
-		"Overrides the default hex colour for highlighting nodes in passive tree search. \nExpected format is 0x000000. " ..
-		"The default value is " .. tostring(defaultColorCodes.HIGHLIGHT:gsub('^(^)', '0')) .."\nIf updating while inside a build, please re-load the build after saving."
+	controls.colorHighlightLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.colorHighlight, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Hex colour for highlight nodes:")
+	controls.colorHighlight.tooltipText = formatUI("Overrides the default hex colour for highlighting nodes in passive tree search. \nExpected format is 0x000000. The default value is %s\nIf updating while inside a build, please re-load the build after saving.", tostring(defaultColorCodes.HIGHLIGHT:gsub('^(^)', '0')))
 
 	nextRow()
-	controls.betaTest = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Opt-in to weekly beta test builds:", function(state)
+	controls.betaTest = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Opt-in to weekly beta test builds:", function(state)
 		self.betaTest = state
 	end)
 
 	nextRow()
-	controls.edgeSearchHighlight = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20}, "^7Show search circles at viewport edge", function(state)
+	controls.edgeSearchHighlight = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Show search circles at viewport edge", function(state)
 		self.edgeSearchHighlight = state
 	end)
 
 	nextRow()
-	controls.showFlavourText = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Styled Tooltips with Flavour Text:", function(state)
+	controls.showFlavourText = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Styled Tooltips with Flavour Text:", function(state)
 		self.showFlavourText = state
 	end)
 	controls.showFlavourText.tooltipText = "If updating while inside a build, please re-load the build after saving."
 
 	nextRow()
-	controls.showAnimations = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Show Animations:", function(state)
+	controls.showAnimations = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Show Animations:", function(state)
 		self.showAnimations = state
 	end)
-	
-	nextRow()
-	controls.showAllItemAffixes = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Show all item affixes sliders:", function(state)
-		self.showAllItemAffixes = state
-	end)
-	controls.showAllItemAffixes.tooltipText = "Display all item affix slots as a stacked list instead of hiding them in dropdowns"
 
 	nextRow()
-	
+	controls.showAllItemAffixes = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Show all item affixes sliders:", function(state)
+		self.showAllItemAffixes = state
+	end)
+	controls.showAllItemAffixes.tooltipText = "Display all item affix slots as a stacked list instead of hiding them in dropdowns."
+
+	nextRow()
+	controls.disableScrollControlInteraction = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Disable control scroll interaction:", function(state)
+		self.disableScrollControlInteraction = state
+	end)
+	controls.disableScrollControlInteraction.tooltipText = "Disable changing the values in controls such as dropdowns or numeric inputs when using the scroll wheel."
+
+	nextRow()
+
 	local leftColumnMaxY = currentY -- store left column height
 
 	-- Check for two column layout
@@ -1126,95 +1153,95 @@ function main:OpenOptionsPopup(savedState)
 	-- Build-related Option Section starts
 	drawSectionHeader("build", "Build-related options")
 
-	controls.showThousandsSeparators = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT"}, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7"..ui("Show thousands separators:"), function(state)
+	controls.showThousandsSeparators = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Show thousands separators:", function(state)
 	self.showThousandsSeparators = state
 	end)
 	controls.showThousandsSeparators.state = self.showThousandsSeparators
 
 	nextRow()
-	controls.thousandsSeparator = new("EditControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 30, 20 }, self.thousandsSeparator, nil, "%w", 1, function(buf)
+	controls.thousandsSeparator = new("EditControl"):EditControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 30, 20 }, self.thousandsSeparator, nil, "%w", 1, function(buf)
 		self.thousandsSeparator = buf
 	end)
-	controls.thousandsSeparatorLabel = new("LabelControl", { "RIGHT", controls.thousandsSeparator, "LEFT" }, { defaultLabelSpacingPx, 0, 92, 16 }, "^7"..ui("Thousands separator:"))
+	controls.thousandsSeparatorLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.thousandsSeparator, "LEFT" }, { defaultLabelSpacingPx, 0, 92, 16 }, "^7Thousands separator:")
 
 	nextRow()
-	controls.decimalSeparator = new("EditControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 30, 20 }, self.decimalSeparator, nil, "%w", 1, function(buf)
+	controls.decimalSeparator = new("EditControl"):EditControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 30, 20 }, self.decimalSeparator, nil, "%w", 1, function(buf)
 		self.decimalSeparator = buf
 	end)
-	controls.decimalSeparatorLabel = new("LabelControl", { "RIGHT", controls.decimalSeparator, "LEFT" }, { defaultLabelSpacingPx, 0, 92, 16 }, "^7"..ui("Decimal separator:"))
+	controls.decimalSeparatorLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.decimalSeparator, "LEFT" }, { defaultLabelSpacingPx, 0, 92, 16 }, "^7Decimal separator:")
 
 	nextRow()
-	controls.titlebarName = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7"..ui("Show build name in window title:"), function(state)
+	controls.titlebarName = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Show build name in window title:", function(state)
 		self.showTitlebarName = state
 	end)
 
 	nextRow()
-	controls.defaultGemQuality = new("EditControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 80, 20 }, self.defaultGemQuality, nil, "%D", 2, function(gemQuality)
+	controls.defaultGemQuality = new("EditControl"):EditControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 80, 20 }, self.defaultGemQuality, nil, "%D", 2, function(gemQuality)
 		self.defaultGemQuality = m_min(tonumber(gemQuality) or 0, 23)
 	end)
 	controls.defaultGemQuality.tooltipText = "Set the default quality that can be overwritten by build-related quality settings in the skill panel."
-	controls.defaultGemQualityLabel = new("LabelControl", { "RIGHT", controls.defaultGemQuality, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7"..ui("Default gem quality:"))
+	controls.defaultGemQualityLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.defaultGemQuality, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Default gem quality:")
 
 	nextRow()
-	controls.defaultItemQuality = new("EditControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 80, 20 }, self.defaultItemQuality, nil, "%D", 2, function(itemQuality)
+	controls.defaultItemQuality = new("EditControl"):EditControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 80, 20 }, self.defaultItemQuality, nil, "%D", 2, function(itemQuality)
 		self.defaultItemQuality = m_min(tonumber(itemQuality) or 0, 20)
 	end)
 	controls.defaultItemQuality.tooltipText = "Set the default quality that will be applied to newly created or pasted items."
-	controls.defaultItemQualityLabel = new("LabelControl", { "RIGHT", controls.defaultItemQuality, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7"..ui("Default item quality:"))
+	controls.defaultItemQualityLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.defaultItemQuality, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Default item quality:")
 
 	nextRow()
-	controls.defaultCharLevel = new("EditControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 80, 20 }, self.defaultCharLevel, nil, "%D", 3, function(charLevel)
+	controls.defaultCharLevel = new("EditControl"):EditControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 80, 20 }, self.defaultCharLevel, nil, "%D", 3, function(charLevel)
 		self.defaultCharLevel = m_min(m_max(tonumber(charLevel) or 1, 1), 100)
 	end)
 	controls.defaultCharLevel.tooltipText = "Set the default level of your builds. If this is higher than 1, manual level mode will be enabled by default in new builds."
-	controls.defaultCharLevelLabel = new("LabelControl", { "RIGHT", controls.defaultCharLevel, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7"..ui("Default character level:"))
+	controls.defaultCharLevelLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.defaultCharLevel, "LEFT" }, { defaultLabelSpacingPx, 0, 0, 16 }, "^7Default character level:")
 
 	nextRow()
-	controls.defaultItemAffixQualitySlider = new("SliderControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 200, 20 }, function(value)
+	controls.defaultItemAffixQualitySlider = new("SliderControl"):SliderControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 200, 20 }, function(value)
 		self.defaultItemAffixQuality = round(value, 2)
 		controls.defaultItemAffixQualityValue.label = (self.defaultItemAffixQuality * 100) .. "%"
 	end)
-	controls.defaultItemAffixQualityLabel = new("LabelControl", { "RIGHT", controls.defaultItemAffixQualitySlider, "LEFT" }, { defaultLabelSpacingPx, 0, 92, 16 }, "^7"..ui("Default item affix quality:"))
-	controls.defaultItemAffixQualityValue = new("LabelControl", { "LEFT", controls.defaultItemAffixQualitySlider, "RIGHT" }, { -defaultLabelSpacingPx, 0, 92, 16 }, "50%")
+	controls.defaultItemAffixQualityLabel = new("LabelControl"):LabelControl({ "RIGHT", controls.defaultItemAffixQualitySlider, "LEFT" }, { defaultLabelSpacingPx, 0, 92, 16 }, "^7Default item affix quality:")
+	controls.defaultItemAffixQualityValue = new("LabelControl"):LabelControl({ "LEFT", controls.defaultItemAffixQualitySlider, "RIGHT" }, { -defaultLabelSpacingPx, 0, 92, 16 }, "50%")
 	controls.defaultItemAffixQualitySlider.val = self.defaultItemAffixQuality
 	controls.defaultItemAffixQualityValue.label = (self.defaultItemAffixQuality * 100) .. "%"
 
 	nextRow()
-	controls.showWarnings = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7"..ui("Show build warnings:"), function(state)
+	controls.showWarnings = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Show build warnings:", function(state)
 		self.showWarnings = state
 	end)
 	controls.showWarnings.state = self.showWarnings
 
 	nextRow()
-	controls.slotOnlyTooltips = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7"..ui("Show tooltips only for affected slots:"), function(state)
+	controls.slotOnlyTooltips = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Show tooltips only for affected slots:", function(state)
 		self.slotOnlyTooltips = state
 	end, "Shows comparisons in tooltips only for the slot you are currently placing the item in, instead of all slots.")
 	controls.slotOnlyTooltips.state = self.slotOnlyTooltips
 
 	nextRow()
-	controls.migrateAugments = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7"..ui("Copy augments onto display item:"), function(state)
+	controls.migrateAugments = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Copy augments onto display item:", function(state)
 		self.migrateAugments = state
 	end)
 	controls.migrateAugments.tooltipText = "Apply augments and anoints from current gear when comparing new gear, given they are possible to add to the new item."
 	controls.migrateAugments.state = self.migrateAugments
-	
+
 	nextRow()
-	controls.notSupportedModTooltips = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7"..ui("Show tooltip for unsupported mods :"), function(state)
+	controls.notSupportedModTooltips = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Show tooltip for unsupported mods :", function(state)
 		self.notSupportedModTooltips = state
 	end)
 	controls.notSupportedModTooltips.tooltipText = "Show ^8(Not supported in PoB yet) ^7next to unsupported mods\nRequires PoB to restart for it to take effect"
 	controls.notSupportedModTooltips.state = self.notSupportedModTooltips
-	
+
 	nextRow()
-	controls.invertSliderScrollDirection = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7"..ui("Invert slider scroll direction:"), function(state)
+	controls.invertSliderScrollDirection = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Invert slider scroll direction:", function(state)
 		self.invertSliderScrollDirection = state
 	end)
 	controls.invertSliderScrollDirection.tooltipText = "Default scroll direction is:\nScroll Up = Move right\nScroll Down = Move left"
 	controls.invertSliderScrollDirection.state = self.invertSliderScrollDirection
-	
+
 	if launch.devMode then
 		nextRow()
-		controls.disableDevAutoSave = new("CheckBoxControl", { "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7"..ui("Disable Dev AutoSave:"), function(state)
+		controls.disableDevAutoSave = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Disable Dev AutoSave:", function(state)
 			self.disableDevAutoSave = state
 		end)
 		controls.disableDevAutoSave.tooltipText = "Do not Autosave builds while on Dev branch"
@@ -1228,6 +1255,7 @@ function main:OpenOptionsPopup(savedState)
 	controls.showFlavourText.state = self.showFlavourText
 	controls.showAnimations.state = self.showAnimations
 	controls.showAllItemAffixes.state = self.showAllItemAffixes
+	controls.disableScrollControlInteraction.state = self.disableScrollControlInteraction
 
 	-- Adjust height in case of two-column layout
 	currentY = m_max(leftColumnMaxY, currentY)
@@ -1236,7 +1264,7 @@ function main:OpenOptionsPopup(savedState)
 	nextRow(1.5)
 
 	-- lock the Save/Cancel buttons to the bottom so they don't scroll away
-	controls.save = new("ButtonControl", { "BOTTOM", nil, "BOTTOM" }, {-45, -10, 80, 20}, ui("Save"), function()
+	controls.save = new("ButtonControl"):ButtonControl({ "BOTTOM", nil, "BOTTOM" }, { -45, -10, 80, 20 }, "Save", function()
 		launch.connectionProtocol = tonumber(self.connectionProtocol)
 		if controls.proxyURL.buf:match("%w") then
 			launch.proxyURL = controls.proxyType.list[controls.proxyType.selIndex].scheme .. "://" .. controls.proxyURL.buf
@@ -1261,7 +1289,7 @@ function main:OpenOptionsPopup(savedState)
 		main:ClosePopup()
 		main:SaveSettings()
 	end)
-	controls.cancel = new("ButtonControl", { "BOTTOM", nil, "BOTTOM" }, {45, -10, 80, 20}, ui("Cancel"), function()
+	controls.cancel = new("ButtonControl"):ButtonControl({ "BOTTOM", nil, "BOTTOM" }, { 45, -10, 80, 20 }, "Cancel", function()
 		self.nodePowerTheme = savedState.nodePowerTheme
 		self.colorPositive = savedState.colorPositive
 		updateColorCode("POSITIVE", self.colorPositive)
@@ -1289,6 +1317,7 @@ function main:OpenOptionsPopup(savedState)
 		self.showFlavourText = savedState.showFlavourText
 		self.showAnimations = savedState.showAnimations
 		self.showAllItemAffixes = savedState.showAllItemAffixes
+		self.disableScrollControlInteraction = savedState.disableScrollControlInteraction
 		self.langLocale = savedState.langLocale
 		lang:SetLocale(self.langLocale)
 		refreshLocalizedRuntimeControls()
@@ -1296,21 +1325,21 @@ function main:OpenOptionsPopup(savedState)
 		SetDPIScaleOverridePercent(self.dpiScaleOverridePercent)
 		main:ClosePopup()
 	end)
-	
+
 	local popupHeight = useScrollBar and (self.screenH - 20) or currentY + 30
-	
+
 	if useScrollBar then
-		controls.scrollBar = new("ScrollBarControl", {"TOPRIGHT", nil, "TOPRIGHT"}, {-2, 25, scrollBarWidth, popupHeight - 65}, 50, "VERTICAL", true)
+		controls.scrollBar = new("ScrollBarControl"):ScrollBarControl({ "TOPRIGHT", nil, "TOPRIGHT" }, { -2, 25, scrollBarWidth, popupHeight - 65 }, 50, "VERTICAL", true)
 		controls.scrollBar:SetContentDimension(currentY, popupHeight - 65)
 	end
-	
+
 	local function scrollBarFunc()
 		if useScrollBar then
 			controls.sectionAnchor.y = -controls.scrollBar.offset
 		end
 	end
 
-	local popup = self:OpenPopup(popupWidth, popupHeight, lang:Pob("Options"), controls, "save", nil, "cancel", useScrollBar and scrollBarFunc or nil)
+	local popup = self:OpenPopup(popupWidth, popupHeight, "Options", controls, "save", nil, "cancel", useScrollBar and scrollBarFunc or nil)
 
 	local originalDrawControls = popup.DrawControls
 
@@ -1394,16 +1423,20 @@ function main:OpenUpdatePopup()
 		end
 	end
 	local controls = { }
-	controls.changeLog = new("TextListControl", nil, {0, 20, 780, 542}, nil, changeList)
-	controls.update = new("ButtonControl", nil, {-45, 570, 80, 20}, "Update", function()
+	controls.forkNotice = new("LabelControl"):LabelControl(nil, { 0, 16, 0, 16 }, "^xFFAA00Notice: ^7You are updating pob2-i18n (Chinese fork). For official English, please use PathOfBuildingCommunity/PathOfBuilding-PoE2.")
+	controls.changeLog = new("TextListControl"):TextListControl(nil, { 0, 40, 780, 522 }, nil, changeList)
+	controls.update = new("ButtonControl"):ButtonControl(nil, { -45, 570, 80, 20 }, "Update", function()
 		self:ClosePopup()
 		local ret = self:CallMode("CanExit", "UPDATE")
 		if ret == nil or ret == true then
 			launch:ApplyUpdate(launch.updateAvailable)
 		end
 	end)
-	controls.cancel = new("ButtonControl", nil, {45, 570, 80, 20}, "Cancel", function()
+	controls.cancel = new("ButtonControl"):ButtonControl(nil, { 45, 570, 80, 20 }, "Cancel", function()
 		self:ClosePopup()
+	end)
+	controls.official = new("ButtonControl"):ButtonControl({ "BOTTOMRIGHT", nil, "BOTTOMRIGHT" }, { -12, -10, 185, 20 }, "Official English (GitHub)", function()
+		OpenURL("https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2")
 	end)
 	self:OpenPopup(800, 600, "Update Available", controls)
 end
@@ -1498,23 +1531,26 @@ function main:OpenAboutPopup(helpSectionIndex)
 		helpSectionIndex = newIndex
 	end
 	local controls = { }
-	controls.close = new("ButtonControl", {"TOPRIGHT",nil,"TOPRIGHT"}, {-10, 10, 50, 20}, "Close", function()
+	controls.close = new("ButtonControl"):ButtonControl({ "TOPRIGHT", nil, "TOPRIGHT" }, { -10, 10, 50, 20 }, "Close", function()
 		self:ClosePopup()
 	end)
-	controls.version = new("LabelControl", nil, {0, 18, 0, 18}, "^7Path of Building Community Fork v"..launch.versionNumber)
-	controls.forum = new("LabelControl", nil, {0, 36, 0, 18}, "^7Based on Openarl's Path of Building")
-	controls.github = new("ButtonControl", nil, {0, 62, 480, 18}, "^7GitHub page: ^x4040FFhttps://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2", function(control)
+	controls.version = new("LabelControl"):LabelControl(nil, { 0, 18, 0, 18 }, formatUI("^7pob2-i18n Fork v%s", launch.versionNumber))
+	controls.forum = new("LabelControl"):LabelControl(nil, { 0, 36, 0, 18 }, "^7Based on Path of Building Community Fork (PoE2) & Openarl's PoB")
+	controls.github = new("ButtonControl"):ButtonControl(nil, { 0, 58, 520, 18 }, "^7pob2-i18n GitHub: ^x4040FFhttps://github.com/woolkingx/PathOfBuilding-PoE2-i18n", function(control)
+		OpenURL("https://github.com/woolkingx/PathOfBuilding-PoE2-i18n")
+	end)
+	controls.officialGithub = new("ButtonControl"):ButtonControl(nil, { 0, 78, 560, 16 }, "^7Official English version: ^x4040FFhttps://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2", function(control)
 		OpenURL("https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2")
 	end)
-	controls.verLabel = new("ButtonControl", {"TOPLEFT", nil, "TOPLEFT"}, {10, 85, 100, 18}, "^7Version history:", function()
+	controls.verLabel = new("ButtonControl"):ButtonControl({ "TOPLEFT", nil, "TOPLEFT" }, { 10, 100, 100, 18 }, "^7Version history:", function()
 		controls.changelog.list = changeList
 		controls.changelog.sectionHeights = changeVersionHeights
 	end)
-	controls.helpLabel = new("ButtonControl", {"TOPRIGHT", nil, "TOPRIGHT"}, {-10, 85, 40, 18}, "^7Help:", function()
+	controls.helpLabel = new("ButtonControl"):ButtonControl({ "TOPRIGHT", nil, "TOPRIGHT" }, { -10, 100, 40, 18 }, "^7Help:", function()
 		controls.changelog.list = helpList
 		controls.changelog.sectionHeights = helpSectionHeights
 	end)
-	controls.changelog = new("TextListControl", nil, {0, 103, popupWidth - 20, 515}, {{ x = 1, align = "LEFT" }, { x = 135, align = "LEFT" }}, helpSectionIndex and helpList or changeList, helpSectionIndex and helpSectionHeights or changeVersionHeights)
+	controls.changelog = new("TextListControl"):TextListControl(nil, { 0, 118, popupWidth - 20, 500 }, { { x = 1, align = "LEFT" }, { x = 135, align = "LEFT" } }, helpSectionIndex and helpList or changeList, helpSectionIndex and helpSectionHeights or changeVersionHeights)
 	if helpSectionIndex then
 		controls.changelog.controls.scrollBar.offset = helpSections[helpSectionIndex].height * textSize
 	end
@@ -1523,12 +1559,9 @@ end
 
 function main:DrawBackground(viewPort)
 	SetDrawLayer(nil, -100)
-	SetDrawColor(0.5, 0.5, 0.5)
-
-	local bd = self.tree[latestTreeVersion]:GetAssetByName("Background2")
-
-	DrawImage(bd.handle, viewPort.x, viewPort.y, viewPort.width, viewPort.height, 0, 0, viewPort.width / 100, viewPort.height / 100)
-
+	SetDrawColor(8 / 255, 12 / 255, 17 / 255)
+	DrawImage(nil, viewPort.x, viewPort.y, viewPort.width, viewPort.height)
+	SetDrawColor(1, 1, 1, 1)
 	SetDrawLayer(nil, 0)
 end
 
@@ -1696,7 +1729,7 @@ function main:CopyFolder(srcName, dstName)
 end
 
 function main:OpenPopup(width, height, title, controls, enterControl, defaultControl, escapeControl, scrollBarFunc, resizeFunc)
-	local popup = new("PopupDialog", width, height, title, controls, enterControl, defaultControl, escapeControl, scrollBarFunc, resizeFunc)
+	local popup = new("PopupDialog"):PopupDialog(width, height, title, controls, enterControl, defaultControl, escapeControl, scrollBarFunc, resizeFunc)
 	t_insert(self.popups, 1, popup)
 	return popup
 end
@@ -1706,38 +1739,41 @@ function main:ClosePopup()
 end
 
 function main:OpenMessagePopup(title, msg)
+	local translatedMsg = translateUI(msg)
 	local controls = { }
 	local numMsgLines = 0
-	for line in string.gmatch(msg .. "\n", "([^\n]*)\n") do
-		t_insert(controls, new("LabelControl", nil, {0, 20 + numMsgLines * 16, 0, 16}, line))
+	for line in string.gmatch(translatedMsg .. "\n", "([^\n]*)\n") do
+		t_insert(controls, new("LabelControl"):LabelControl(nil, { 0, 20 + numMsgLines * 16, 0, 16 }, line))
 		numMsgLines = numMsgLines + 1
 	end
-	controls.close = new("ButtonControl", nil, {0, 40 + numMsgLines * 16, 80, 20}, "Ok", function()
+	controls.close = new("ButtonControl"):ButtonControl(nil, { 0, 40 + numMsgLines * 16, 80, 20 }, "Ok", function()
 		main:ClosePopup()
 	end)
-	return self:OpenPopup(m_max(DrawStringWidth(16, "VAR", msg) + 30, 190), 70 + numMsgLines * 16, title, controls, "close")
+	return self:OpenPopup(m_max(DrawStringWidth(16, "VAR", translatedMsg) + 30, 190), 70 + numMsgLines * 16, title, controls, "close")
 end
 
 function main:OpenConfirmPopup(title, msg, confirmLabel, onConfirm, extraLabel, onExtra)
+	local translatedMsg = translateUI(msg)
+	local translatedConfirm = translateUI(confirmLabel)
 	local controls = { }
 	local numMsgLines = 0
-	for line in string.gmatch(msg .. "\n", "([^\n]*)\n") do
-		t_insert(controls, new("LabelControl", nil, {0, 20 + numMsgLines * 16, 0, 16}, line))
+	for line in string.gmatch(translatedMsg .. "\n", "([^\n]*)\n") do
+		t_insert(controls, new("LabelControl"):LabelControl(nil, { 0, 20 + numMsgLines * 16, 0, 16 }, line))
 		numMsgLines = numMsgLines + 1
 	end
-	local confirmWidth = m_max(80, DrawStringWidth(16, "VAR", confirmLabel) + 10)
-	
+	local confirmWidth = m_max(80, DrawStringWidth(16, "VAR", translatedConfirm) + 10)
+	local cancelWidth = m_max(80, DrawStringWidth(16, "VAR", translateUI("Cancel")) + 10)
+
 	if extraLabel and onExtra then
 		-- Three button layout: Continue (left), Connect Path (center), Cancel (right)
-		local extraWidth = m_max(80, DrawStringWidth(16, "VAR", extraLabel) + 10)
-		local cancelWidth = 80
+		local extraWidth = m_max(80, DrawStringWidth(16, "VAR", translateUI(extraLabel)) + 10)
 		local spacing = 10
 		local totalWidth = confirmWidth + extraWidth + cancelWidth + (spacing * 2)
 		local leftEdge = -totalWidth / 2
 		local buttonY = 40 + numMsgLines * 16
 		local function placeButton(width, label, onClick, isConfirm)
 			local centerX = leftEdge + width / 2
-			local ctrl = new("ButtonControl", nil, {centerX, buttonY, width, 20}, label, function()
+			local ctrl = new("ButtonControl"):ButtonControl(nil, { centerX, buttonY, width, 20 }, label, function()
 				main:ClosePopup()
 				onClick()
 			end)
@@ -1751,27 +1787,118 @@ function main:OpenConfirmPopup(title, msg, confirmLabel, onConfirm, extraLabel, 
 		placeButton(confirmWidth, confirmLabel, onConfirm, true)
 		placeButton(extraWidth, extraLabel, onExtra)
 		placeButton(cancelWidth, "Cancel", function() end)
-		return self:OpenPopup(m_max(DrawStringWidth(16, "VAR", msg) + 30, totalWidth + 40), 70 + numMsgLines * 16, title, controls, "confirm")
+		return self:OpenPopup(m_max(DrawStringWidth(16, "VAR", translatedMsg) + 30, totalWidth + 40), 70 + numMsgLines * 16, title, controls, "confirm")
 	else
 		-- Two button layout (original)
-		controls.confirm = new("ButtonControl", nil, {-5 - m_ceil(confirmWidth/2), 40 + numMsgLines * 16, confirmWidth, 20}, confirmLabel, function()
+		local twoBtnWidth = m_max(confirmWidth, cancelWidth)
+		controls.confirm = new("ButtonControl"):ButtonControl(nil, { -5 - m_ceil(twoBtnWidth / 2), 40 + numMsgLines * 16, twoBtnWidth, 20 }, confirmLabel, function()
 			main:ClosePopup()
 			onConfirm()
 		end)
-		t_insert(controls, new("ButtonControl", nil, {5 + m_ceil(confirmWidth/2), 40 + numMsgLines * 16, confirmWidth, 20}, "Cancel", function()
+		t_insert(controls, new("ButtonControl"):ButtonControl(nil, { 5 + m_ceil(twoBtnWidth / 2), 40 + numMsgLines * 16, twoBtnWidth, 20 }, "Cancel", function()
 			main:ClosePopup()
 		end))
-		return self:OpenPopup(m_max(DrawStringWidth(16, "VAR", msg) + 30, 190), 70 + numMsgLines * 16, title, controls, "confirm")
+		return self:OpenPopup(m_max(DrawStringWidth(16, "VAR", translatedMsg) + 30, 190, twoBtnWidth * 2 + 40), 70 + numMsgLines * 16, title, controls, "confirm")
 	end
+end
+
+-- https://www.pathofexile.com/developer/docs/game#markup-Font
+local noteFontTags = {
+	{ tag = "r", label = "Regular" },
+	{ tag = "b", label = "Bold" },
+	{ tag = "i", label = "Italic" },
+	{ tag = "u", label = "Underline" },
+	{ tag = "s", label = "Small" },
+	{ tag = "m", label = "Medium" },
+	{ tag = "l", label = "Large" },
+}
+
+-- A list of practical color code keys. These use the colorCodes table and rgb(r, g, b) tags
+local noteColorCodes = {
+	"NORMAL", "MAGIC", "RARE", "UNIQUE", "RELIC", "GEM",
+	"FIRE", "COLD", "LIGHTNING", "CHAOS", "STRENGTH", "DEXTERITY",
+	"INTELLIGENCE", "POSITIVE", "NEGATIVE", "WARNING", "TIP", "CURRENCY",
+}
+local markupButtonsPerRow = 6
+function main:OpenNoteEditPopup(title, initial, onSave, generatedText)
+	local controls = { }
+	local function insertMarkup(openTag)
+		local edit = controls.edit
+		if edit.sel and edit.sel ~= edit.caret then
+			edit:ReplaceSel(openTag .. "{" .. edit:GetSelText() .. "}")
+		else
+			edit:Insert(openTag .. "{}")
+			edit.caret = edit.caret - 1
+			edit:ScrollCaretIntoView()
+		end
+		return edit
+	end
+
+	controls.label = new("LabelControl"):LabelControl(nil, { 0, 20, 0, 16 }, "^7Note shown on this entry in the exported .build (BuildPlanner) file.\nLeave blank to remove.\n^8Buttons below wrap the selected text in BuildPlanner markup.")
+
+	local hoverText = "Click to insert tag, then type inside the curly braces."
+
+	controls.fontLabel = new("LabelControl"):LabelControl({ "TOPLEFT", nil, "TOPLEFT" }, { 14, 72, 0, 16 }, "^7Font")
+	for index, style in ipairs(noteFontTags) do
+		controls["font" .. style.label] = new("ButtonControl"):ButtonControl(nil, { -258 + (index - 1) * 86, 90, 82, 18 }, "^7" .. style.label, function()
+			return insertMarkup("<" .. style.tag .. ">")
+		end)
+		controls["font" .. style.label].tooltipText = hoverText
+		controls["font" .. style.label].forceTooltip = true
+	end
+
+	controls.colorLabel = new("LabelControl"):LabelControl({ "TOPLEFT", nil, "TOPLEFT" }, { 14, 114, 0, 16 }, "^7Colour")
+	for index, code in ipairs(noteColorCodes) do
+		local col = (index - 1) % markupButtonsPerRow
+		local row = m_floor((index - 1) / markupButtonsPerRow)
+		controls["color" .. code] = new("ButtonControl"):ButtonControl(nil, { -250 + col * 100, 132 + row * 20, 96, 18 }, colorCodes[code] .. code, function()
+			return insertMarkup(colorCodeToMarkupColour(colorCodes[code]))
+		end)
+		controls["color" .. code].tooltipText = hoverText
+		controls["color" .. code].forceTooltip = true
+	end
+
+	local editY = generatedText and 222 or 198
+	if generatedText then
+		controls.addItemText = new("ButtonControl"):ButtonControl({ "TOPLEFT", nil, "TOPLEFT" }, { 14, 198, 120, 18 }, "Add Item Text", function()
+			controls.edit:Insert(generatedText)
+			return controls.edit
+		end)
+		controls.addItemText.tooltipText = "Insert the generated item text at the caret"
+		controls.addItemText.forceTooltip = true
+	end
+	controls.edit = new("EditControl"):EditControl(nil, { 0, editY, 598, 240 }, initial or "", nil, "^%C\t\n", nil, function(buf)
+		controls.save.enabled = true
+	end, 16)
+	local buttonY = editY + 250
+	controls.save = new("ButtonControl"):ButtonControl(nil, { -45, buttonY, 80, 20 }, "Save", function()
+		local buf = controls.edit.buf
+		if buf == "" then buf = nil end
+		onSave(buf)
+		main:ClosePopup()
+	end)
+	controls.save.tooltipFunc = function(tooltip)
+		tooltip:Clear()
+		if controls.edit.buf ~= "" then
+			tooltip:AddBuildPlannerNote(14, controls.edit.buf)
+		else
+			tooltip:AddLine(14, "Save an empty note to remove it.")
+		end
+	end
+	controls.save.forceTooltip = true
+	controls.cancel = new("ButtonControl"):ButtonControl(nil, { 45, buttonY, 80, 20 }, "Cancel", function()
+		main:ClosePopup()
+	end)
+	self:OpenPopup(624, buttonY + 40, title or "Edit Note", controls, "save", "edit", "cancel")
 end
 
 function main:OpenNewFolderPopup(path, onClose)
 	local controls = { }
-	controls.label = new("LabelControl", nil, {0, 20, 0, 16}, "^7Enter folder name:")
-	controls.edit = new("EditControl", nil, {0, 40, 350, 20}, nil, nil, "\\/:%*%?\"<>|%c", 100, function(buf)
+	controls.label = new("LabelControl"):LabelControl(nil, { 0, 20, 0, 16 }, "^7Enter folder name:")
+	controls.edit = new("EditControl"):EditControl(nil, { 0, 40, 350, 20 }, nil, nil, "\\/:%*%?\"<>|%c", 100, function(buf)
 		controls.create.enabled = buf:match("%S")
 	end)
-	controls.create = new("ButtonControl", nil, {-45, 70, 80, 20}, "Create", function()
+	controls.create = new("ButtonControl"):ButtonControl(nil, { -45, 70, 80, 20 }, "Create", function()
 		local newFolderName = controls.edit.buf
 		local res, msg = MakeDir(path..newFolderName)
 		if not res then
@@ -1784,7 +1911,7 @@ function main:OpenNewFolderPopup(path, onClose)
 		main:ClosePopup()
 	end)
 	controls.create.enabled = false
-	controls.cancel = new("ButtonControl", nil, {45, 70, 80, 20}, "Cancel", function()
+	controls.cancel = new("ButtonControl"):ButtonControl(nil, { 45, 70, 80, 20 }, "Cancel", function()
 		if onClose then
 			onClose()
 		end
@@ -1809,14 +1936,14 @@ function main:OpenCloudErrorPopup(fileName)
 	local controls = { }
 	local numMsgLines = 0
 	for line in string.gmatch(msg .. "\n", "([^\n]*)\n") do
-		t_insert(controls, new("LabelControl", nil, {0, 20 + numMsgLines * 16, 0, 16}, line))
+		t_insert(controls, new("LabelControl"):LabelControl(nil, { 0, 20 + numMsgLines * 16, 0, 16 }, line))
 		numMsgLines = numMsgLines + 1
 	end
-	controls.help = new("ButtonControl", nil, {-55, 40 + numMsgLines * 16, 80, 20}, "Help (web)", function()
+	controls.help = new("ButtonControl"):ButtonControl(nil, { -55, 40 + numMsgLines * 16, 80, 20 }, "Help (web)", function()
 		OpenURL(url)
 	end)
 	controls.help.tooltipText = url
-	controls.close = new("ButtonControl", nil, {55, 40 + numMsgLines * 16, 80, 20}, "Ok", function()
+	controls.close = new("ButtonControl"):ButtonControl(nil, { 55, 40 + numMsgLines * 16, 80, 20 }, "Ok", function()
 		main:ClosePopup()
 	end)
 	return self:OpenPopup(m_max(DrawStringWidth(16, "VAR", msg) + 30, 190), 70 + numMsgLines * 16, title, controls, "close")
@@ -1832,6 +1959,46 @@ end
 
 do
 	local wrapTable = { }
+	local function insertWrappedSegment(segment, height, width)
+		if segment == "" or DrawStringWidth(height, "VAR", segment) <= width then
+			t_insert(wrapTable, segment)
+			return
+		end
+		local utf8lib = utf8 or _G.utf8
+		if not utf8lib or not utf8lib.next then
+			t_insert(wrapTable, segment)
+			return
+		end
+		local segStart = 1
+		local segLen = #segment
+		local lastFitEnd = 0
+		local pos = 1
+		while pos <= segLen do
+			if segment:byte(pos) == 94 then
+				if segment:sub(pos, pos + 7):match("^%^x%x%x%x%x%x%x$") then
+					pos = pos + 8
+				elseif pos + 1 <= segLen then
+					pos = pos + 2
+				else
+					pos = pos + 1
+				end
+			else
+				local nxt = utf8lib.next(segment, pos, 1) or (segLen + 1)
+				local candEnd = nxt - 1
+				if lastFitEnd >= segStart and DrawStringWidth(height, "VAR", segment:sub(segStart, candEnd)) > width then
+					t_insert(wrapTable, segment:sub(segStart, lastFitEnd))
+					segStart = pos
+					lastFitEnd = 0
+				end
+				lastFitEnd = candEnd
+				pos = nxt
+			end
+		end
+		if segStart <= segLen then
+			t_insert(wrapTable, segment:sub(segStart))
+		end
+	end
+
 	function main:WrapString(str, height, width)
 		wipeTable(wrapTable)
 		local lineStart = 1
@@ -1843,15 +2010,22 @@ do
 				e = #str + 1
 			end
 			if s > #str then
-				t_insert(wrapTable, str:sub(lineStart, -1))
+				insertWrappedSegment(str:sub(lineStart, -1), height, width)
 				break
 			end
-			lastBreak = s - 1
-			lastSpace = e + 1
+			local nextBreak = s - 1
+			local nextSpace = e + 1
 			if DrawStringWidth(height, "VAR", str:sub(lineStart, s - 1)) > width then
-				t_insert(wrapTable, str:sub(lineStart, lastBreak))
-				lineStart = lastSpace
+				if lastBreak and lastBreak >= lineStart then
+					insertWrappedSegment(str:sub(lineStart, lastBreak), height, width)
+					lineStart = lastSpace
+				else
+					insertWrappedSegment(str:sub(lineStart, nextBreak), height, width)
+					lineStart = nextSpace
+				end
 			end
+			lastBreak = nextBreak
+			lastSpace = nextSpace
 		end
 		return wrapTable
 	end

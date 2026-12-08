@@ -3,6 +3,21 @@ describe("TreeTab", function()
 		newBuild()
 	end)
 
+	it("Draws after switching between tree versions with different connector assets", function()
+		local viewer = build.treeTab.viewer
+		local viewport = { x = 0, y = 0, width = 1920, height = 1080 }
+		viewer.zoom = 0.5
+		viewer:Draw(build, viewport, {})
+
+		local oldSpec = new("PassiveSpec"):PassiveSpec(build, "0_1")
+		table.insert(build.treeTab.specList, oldSpec)
+		build.treeTab:SetActiveSpec(#build.treeTab.specList)
+		viewer:Draw(build, viewport, {})
+
+		build.treeTab:SetActiveSpec(1)
+		viewer:Draw(build, viewport, {})
+	end)
+
 	describe("CopyTree", function()
 		it("Copies a tree spec with a new name", function()
 			local newTitle = "Copied Tree"
@@ -90,6 +105,18 @@ describe("TreeTab", function()
 			assert.are.equals("Strength", newSpec.hashOverrides[100].dn)
 		end)
 
+		it("Copies node notes", function()
+			local sourceSpec = build.treeTab.specList[1]
+			local nodeId = sourceSpec.curClass.startNodeId
+			sourceSpec.nodeNotes[nodeId] = "Keep this note"
+
+			local newSpec = build.treeTab:CopyTree(1, "Copy Test")
+
+			assert.are.equals("Keep this note", newSpec.nodeNotes[nodeId])
+			sourceSpec.nodeNotes[nodeId] = "Changed"
+			assert.are.equals("Keep this note", newSpec.nodeNotes[nodeId])
+		end)
+
 		it("Handles copying when source has no jewels", function()
 			build.treeTab.specList[1].jewels = {}
 			local newSpec = build.treeTab:CopyTree(1, "Copy Test")
@@ -144,6 +171,24 @@ describe("TreeTab", function()
 			build.treeTab:SetActiveSpec(1)
 			assert.is_not_nil(build.treeTab.specList[1].allocNodes[1])
 			assert.is_nil(build.treeTab.specList[1].allocNodes[2])
+		end)
+	end)
+
+	describe("Power stat calculation", function()
+		it("uses minion output for non-FullDPS stats when minion output is available", function()
+			local selection = { stat = "AverageDamage" }
+			local outputWithNode = { AverageDamage = 10, Minion = { AverageDamage = 250 } }
+			local baseOutput = { AverageDamage = 10, Minion = { AverageDamage = 100 } }
+
+			assert.are.equals(150, build.calcsTab:CalculatePowerStat(selection, outputWithNode, baseOutput))
+		end)
+
+		it("uses player output for FullDPS even when minion output is available", function()
+			local selection = { stat = "FullDPS" }
+			local outputWithNode = { FullDPS = 250, Minion = { FullDPS = 1000 } }
+			local baseOutput = { FullDPS = 100, Minion = { FullDPS = 1000 } }
+
+			assert.are.equals(150, build.calcsTab:CalculatePowerStat(selection, outputWithNode, baseOutput))
 		end)
 	end)
 end)

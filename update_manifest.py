@@ -45,11 +45,21 @@ def _alphanumeric(key: str) -> list[int | str]:
     ]
 
 
-def create_manifest(version: str | None = None, replace: bool = False) -> None:
+DEFAULT_REPO = "woolkingx/PathOfBuilding-PoE2-i18n"
+
+
+def create_manifest(
+    version: str | None = None,
+    replace: bool = False,
+    repo: str = DEFAULT_REPO,
+    runtime_zip_url: str | None = None,
+) -> None:
     """Generate new SHA1 hashes and version number for Path of Building's manifest file.
 
     :param version: Three-part version number following https://semver.org/.
     :param replace: Whether to overwrite the existing manifest file.
+    :param repo: GitHub owner/repo slug for update sources.
+    :param runtime_zip_url: Optional override URL for win32 runtime archive.
     :return:
     """
     base_path = pathlib.Path().absolute()
@@ -73,16 +83,21 @@ def create_manifest(version: str | None = None, replace: bool = False) -> None:
         logging.critical(f"Manifest configuration file not found in path '{base_path}'")
         return
 
-    base_url = "https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/{branch}/"
+    base_url = f"https://raw.githubusercontent.com/{repo}/{{branch}}/"
+    default_runtime_zip = ""
+    effective_runtime_url = default_runtime_zip if runtime_zip_url is None else runtime_zip_url
     parts: list[dict[str, str]] = []
     for part in config.sections():
-        url = base_url + config[part]["path"]
-        url_with_trailing_slash = url if url.endswith("/") else url + "/"
-        attributes = (
-            {"part": part, "platform": "win32", "url": url_with_trailing_slash}
-            if part == "runtime"
-            else {"part": part, "url": url_with_trailing_slash}
-        )
+        if part == "runtime" and effective_runtime_url:
+            attributes = {"part": part, "platform": "win32", "url": effective_runtime_url}
+        else:
+            url = base_url + config[part]["path"]
+            url_with_trailing_slash = url if url.endswith("/") else url + "/"
+            attributes = (
+                {"part": part, "platform": "win32", "url": url_with_trailing_slash}
+                if part == "runtime"
+                else {"part": part, "url": url_with_trailing_slash}
+            )
         parts.append(attributes)
 
     files: list[dict[str, str]] = []
@@ -102,8 +117,15 @@ def create_manifest(version: str | None = None, replace: bool = False) -> None:
             if exclude_dirs and _exclude_directory(exclude_dirs, path):
                 continue
             data = path.read_bytes()
+            # Normalize line endings for non-binary files in case they were accidentally mixed
+            if b"\0" not in data:
+                data = re.sub(rb"\r\n?|\n", b"\r\n", data)
             sha1 = hashlib.sha1(data).hexdigest()
-            name = path.relative_to(config[section]["path"]).as_posix()
+            name = path.relative_to(config[section]["path"]).as_posix().replace(" ", "{space}")
+            if section == "tree" and not name.startswith("TreeData/"):
+                raise RuntimeError(
+                    f"[tree] section matched non-TreeData file: {name!r}; check manifest.cfg"
+                )
             attributes = (
                 {"name": name, "part": section, "runtime": "win32", "sha1": sha1}
                 if path.suffix in [".dll", ".exe"]
@@ -151,12 +173,27 @@ def cli() -> None:
         help="Set manifest version number",
         metavar="SEMVER",
     )
+    parser.add_argument(
+        "--repo",
+        default=DEFAULT_REPO,
+        help="GitHub owner/repo slug for update sources (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--runtime-zip-url",
+        default=None,
+        help="Override URL for win32 runtime archive (pass empty string for raw runtime/ dir)",
+    )
     args = parser.parse_args()
     if args.verbose:
         logging.basicConfig(level=logging.INFO)
     elif args.quiet:
         logging.basicConfig(level=logging.CRITICAL + 1)
-    create_manifest(args.set_version or None, args.in_place)
+    create_manifest(
+        args.set_version or None,
+        args.in_place,
+        repo=args.repo,
+        runtime_zip_url=args.runtime_zip_url,
+    )
 
 
 if __name__ == "__main__":
